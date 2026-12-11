@@ -15,6 +15,7 @@ import {
   streetCorridors,
   sufferingByMember,
   sviTreatment,
+  emilyTreatment,
   takeoverDelays,
 } from "../reporting-aggregator";
 import { config, lead, leads, t } from "./fixtures";
@@ -30,9 +31,8 @@ describe("filtres", () => {
     expect(filterLeads(all, cfg.team, { univers: ["VN"] }).map((l) => l.id)).toEqual([3950155]);
     expect(filterLeads(all, cfg.team, { fromMs: t("2026-03-10T00:00:00+01:00"), toMs: t("2026-03-10T10:30:00+01:00") }).map((l) => l.id)).toEqual([3918434, 3950112]);
     const eseller = { ...lead(3950140), assignedMemberId: "ines-morel" };
-    const sviEseller = { ...lead(3950112), svi: { ...lead(3950112).svi!, routedTo: "ESELLER" as const } };
     expect(isEsellerLead(eseller, cfg.team)).toBe(true);
-    expect(isEsellerLead(sviEseller, cfg.team)).toBe(true);
+    expect(isEsellerLead(lead(3950112), cfg.team)).toBe(false);
     expect(filterLeads([...all, { ...eseller, id: 1 }], cfg.team, { target: "ESELLER" }).map((l) => l.id)).toEqual([1]);
     expect(filterLeads([...all, { ...eseller, id: 1 }], cfg.team, { target: "CONCESSION" })).toHaveLength(6);
   });
@@ -87,19 +87,29 @@ describe("souffrances par vendeur", () => {
 
 describe("prise en charge", () => {
   it("répartit les délais en <30m / <1h / <2h / +2h, appels à part", () => {
-    const r = takeoverDelays(all, NOW);
+    // 3950112 traité comme un appel entrant pour couvrir la colonne « appels ».
+    const withCall = all.map((l) => (l.id === 3950112 ? { ...l, channel: "TELEPHONE" as const } : l));
+    const r = takeoverDelays(withCall, NOW);
     expect(r.calls.count).toBe(0);
     expect(r.otherChannels).toEqual({ count: 3, lt30: 33.3, lt60: 0, lt120: 33.3, over120: 33.3 });
-    const late = takeoverDelays(all, t("2026-03-10T15:00:00+01:00"));
+    const late = takeoverDelays(withCall, t("2026-03-10T15:00:00+01:00"));
     expect(late.calls).toEqual({ count: 1, lt30: 0, lt60: 0, lt120: 0, over120: 100 });
-    const fast = { ...lead(3950112), firstHandledAt: "2026-03-10T09:55:00.000Z" };
+    const fast = { ...lead(3950112), channel: "TELEPHONE" as const, firstHandledAt: "2026-03-10T09:55:00.000Z" };
     expect(takeoverDelays([fast], NOW).calls.lt60).toBe(100);
   });
 });
 
 describe("SVI", () => {
   it("résume le traitement des SVI", () => {
-    expect(sviTreatment(all)).toEqual({ total: 1, active: 1, activeInSuffering: 1, handled: 0, treatmentRate: 0, emilyIntercepted: 0, emilyQualified: 0, routedToEseller: 0 });
+    expect(sviTreatment(all)).toEqual({ total: 2, masked: 1, maskedInSuffering: 1, unlocked: 1, unlockRate: 50 });
+    expect(sviTreatment([])).toEqual({ total: 0, masked: 0, maskedInSuffering: 0, unlocked: 0, unlockRate: 0 });
+  });
+
+  it("résume le traitement des leads E-MILY", () => {
+    const base = lead(3950140);
+    const qualified = { ...base, id: 1, emily: { qualified: true, summary: "x" }, firstHandledAt: "2026-03-10T10:00:00.000Z" };
+    const message = { ...base, id: 2, emily: { qualified: false, summary: "" } };
+    expect(emilyTreatment([...all, qualified, message])).toEqual({ total: 2, qualified: 1, handled: 1, treatmentRate: 50 });
   });
 });
 

@@ -7,7 +7,7 @@ import type { SufferingType, Univers } from "../schemas/common";
 import type { LeadState } from "../schemas/lead-state";
 import type { TeamMember, TeamRole, UpyourleadsTenantConfig } from "../schemas/upyourleads-config";
 import { MINUTE_MS } from "./clock-and-schedule";
-import { isOpenLead } from "./lead-ops";
+import { areCoordinatesMasked, isOpenLead } from "./lead-ops";
 import { computeStockStatistics, type StockStatsRow, type SyntheticVehicle } from "./synthetic-stock-generator";
 
 /* -------------------------------------------------------------------------- */
@@ -28,7 +28,6 @@ export interface ReportingFilter {
 }
 
 export function isEsellerLead(lead: LeadState, team: readonly TeamMember[]): boolean {
-  if (lead.svi?.routedTo === "ESELLER") return true;
   const owner = team.find((m) => m.id === lead.assignedMemberId);
   return owner?.role === "ESELLER";
 }
@@ -205,29 +204,40 @@ export function takeoverDelays(leads: readonly LeadState[], nowMs: number): { ca
 /* -------------------------------------------------------------------------- */
 
 export interface SviTreatment {
+  /** Leads d'infomédiaires rattachés à un SVI. */
   total: number;
-  active: number;
-  activeInSuffering: number;
-  handled: number;
-  treatmentRate: number;
-  emilyIntercepted: number;
-  emilyQualified: number;
-  routedToEseller: number;
+  /** Ouverts, coordonnées encore masquées (client jamais joint via le SVI). */
+  masked: number;
+  maskedInSuffering: number;
+  unlocked: number;
+  unlockRate: number;
 }
 
 export function sviTreatment(leads: readonly LeadState[]): SviTreatment {
   const svi = leads.filter((l) => l.svi);
-  const handled = svi.filter((l) => l.firstHandledAt).length;
+  const masked = svi.filter((l) => !l.svi!.coordinatesUnlocked && isOpenLead(l));
+  const unlocked = svi.filter((l) => l.svi!.coordinatesUnlocked).length;
   return {
     total: svi.length,
-    active: svi.filter((l) => l.svi!.active && isOpenLead(l)).length,
-    activeInSuffering: svi.filter((l) => l.svi!.active && isOpenLead(l) && l.suffering.active).length,
-    handled,
-    treatmentRate: pct(handled, svi.length),
-    emilyIntercepted: svi.filter((l) => l.svi!.emily.intercepted).length,
-    emilyQualified: svi.filter((l) => l.svi!.emily.qualified).length,
-    routedToEseller: svi.filter((l) => l.svi!.routedTo === "ESELLER").length,
+    masked: masked.length,
+    maskedInSuffering: masked.filter((l) => l.suffering.active).length,
+    unlocked,
+    unlockRate: pct(unlocked, svi.length),
   };
+}
+
+export interface EmilyTreatment {
+  /** Leads créés par E-MILY sur des appels non décrochés. */
+  total: number;
+  qualified: number;
+  handled: number;
+  treatmentRate: number;
+}
+
+export function emilyTreatment(leads: readonly LeadState[]): EmilyTreatment {
+  const emily = leads.filter((l) => l.emily);
+  const handled = emily.filter((l) => l.firstHandledAt).length;
+  return { total: emily.length, qualified: emily.filter((l) => l.emily!.qualified).length, handled, treatmentRate: pct(handled, emily.length) };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -270,8 +280,8 @@ export function streetCorridors(leads: readonly LeadState[], config: Upyourleads
   });
   const unassigned = open.filter((l) => l.assignedMemberId === null);
   return [
-    make("SVI", "SVI", "SVI", unassigned.filter((l) => l.svi?.active)),
-    make("POOL", "POOL", "Piscine", unassigned.filter((l) => !l.svi?.active)),
+    make("SVI", "SVI", "SVI (coordonnées masquées)", unassigned.filter(areCoordinatesMasked)),
+    make("POOL", "POOL", "Piscine", unassigned.filter((l) => !areCoordinatesMasked(l))),
     ...config.team.map((m) => make(m.id, "SELLER", m.displayName, open.filter((l) => l.assignedMemberId === m.id))),
   ];
 }
@@ -291,6 +301,7 @@ export function buildSupervisionReport(
     suffering: sufferingByMember(leads, config, f),
     takeover: takeoverDelays(scoped, nowMs),
     svi: sviTreatment(scoped),
+    emily: emilyTreatment(scoped),
     stock: stockPerformance(vehicles, { concessionIds: f.concessionIds }),
     corridors: streetCorridors(scoped, config),
   };

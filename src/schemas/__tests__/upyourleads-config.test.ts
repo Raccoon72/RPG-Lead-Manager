@@ -28,35 +28,29 @@ describe("UpyourleadsTenantConfigSchema", () => {
     expect(messages(cfg).join()).toMatch(/chevaucher/);
   });
 
-  it("refuse un SVI qui pointe vers un infomédiaire non téléphonique", () => {
-    const cfg = base();
-    cfg.svi[0]!.infomediaryId = "leboncoin";
-    expect(messages(cfg).join()).toMatch(/TELEPHONE_SVI/);
+  it("refuse un SVI rattaché à un infomédiaire inconnu ou déjà rattaché", () => {
+    const unknown = base();
+    unknown.svi[0]!.infomediaryIds.push("inconnu");
+    expect(messages(unknown).join()).toMatch(/Infomédiaire inconnu : inconnu/);
+    const twice = base();
+    twice.svi.push({ ...twice.svi[0]!, id: "svi-bis", infomediaryIds: ["leboncoin"] });
+    expect(messages(twice).join()).toMatch(/leboncoin est déjà rattaché au SVI svi-annonces-vo/);
+    const dup = base();
+    dup.svi.push({ ...dup.svi[0]!, infomediaryIds: ["spoticar"] });
+    expect(messages(dup).join()).toMatch(/Doublon : svi-annonces-vo/);
   });
 
-  it("exige un infomédiaire CALLBOT_DEBORDEMENT pour les leads E-MILY", () => {
+  it("exige un infomédiaire CALLBOT_DEBORDEMENT quand E-MILY est actif", () => {
     const missing = base();
-    missing.svi[0]!.emilyInfomediaryId = null;
+    missing.concessions[1]!.emily.infomediaryId = null;
     expect(messages(missing).join()).toMatch(/CALLBOT_DEBORDEMENT/);
     const wrong = base();
-    wrong.svi[0]!.emilyInfomediaryId = "leboncoin";
+    wrong.concessions[1]!.emily.infomediaryId = "leboncoin";
     expect(messages(wrong).join()).toMatch(/CALLBOT_DEBORDEMENT/);
     const off = base();
-    off.svi[0]!.emilyInterception = false;
-    off.svi[0]!.emilyInfomediaryId = null;
+    off.concessions[1]!.emily.enabled = false;
+    off.concessions[1]!.emily.infomediaryId = null;
     expect(messages(off)).toEqual([]);
-  });
-
-  it("refuse l'interception E-MILY sur une concession sans E-MILY", () => {
-    const cfg = base();
-    cfg.concessions[1]!.emily.enabled = false;
-    expect(messages(cfg).join()).toMatch(/E-MILY inactif/);
-  });
-
-  it("refuse des touches SVI en double", () => {
-    const cfg = base();
-    cfg.svi[0]!.routes.push({ key: "1", label: "Doublon", univers: "VN", target: "ESELLER" });
-    expect(messages(cfg).join()).toMatch(/Touche SVI en double/);
   });
 
   it("exige une cellule de souffrance pour chaque univers ouvert × type utilisé", () => {

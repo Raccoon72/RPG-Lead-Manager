@@ -93,6 +93,7 @@ const raw: ScenarioPresetInput = {
         pool: { enabled: true, showVehicleInfoOnUnassignedLeads: true },
         emily: {
           enabled: true,
+          infomediaryId: "e-mily",
           perUnivers: {
             NEUF: { hookPhrase: "Bonjour, vous êtes bien chez Peugeot Carpentras, service véhicules neufs.", takeover: "QUALIFICATION_COMPLETE" },
             OCCASION: { hookPhrase: "Bonjour, vous êtes bien chez Peugeot Carpentras, service occasions.", takeover: "QUALIFICATION_COMPLETE" },
@@ -122,15 +123,6 @@ const raw: ScenarioPresetInput = {
       { id: "leboncoin", label: "LeBonCoin", type: "PORTAIL_ANNONCEUR", defaultChannel: "EMAIL", trafficWeight: 3, portalColor: "#E94E77" },
       { id: "la-centrale", label: "La Centrale", type: "PORTAIL_ANNONCEUR", defaultChannel: "EMAIL", trafficWeight: 1, portalColor: "#9B7EDE" },
       {
-        id: "standard-carpentras-svi",
-        label: "Standard Peugeot Carpentras (SVI)",
-        type: "TELEPHONE_SVI",
-        defaultChannel: "TELEPHONE",
-        concessionIds: ["peugeot-carpentras"],
-        trafficWeight: 2,
-        portalColor: "#58C496",
-      },
-      {
         id: "e-mily",
         label: "E-MILY (appels non décrochés)",
         type: "CALLBOT_DEBORDEMENT",
@@ -140,21 +132,14 @@ const raw: ScenarioPresetInput = {
         portalColor: "#F5A623",
       },
     ],
+    // Les leads LeBonCoin et La Centrale arrivent coordonnées masquées : il faut passer par le SVI.
     svi: [
       {
-        infomediaryId: "standard-carpentras-svi",
-        concessionId: "peugeot-carpentras",
-        voiceMenuPrompt:
-          "Bienvenue chez Peugeot Carpentras. Pour un véhicule neuf, tapez 1. Pour un véhicule d'occasion, tapez 2. Pour l'atelier, tapez 3. Pour un achat à distance, tapez 9.",
-        routes: [
-          { key: "1", label: "Véhicule neuf", univers: "VN", target: "CONCESSION" },
-          { key: "2", label: "Véhicule d'occasion", univers: "VO", target: "CONCESSION" },
-          { key: "3", label: "Atelier", univers: "ATELIER", target: "CONCESSION" },
-          { key: "9", label: "Achat à distance", univers: "VO", target: "ESELLER" },
-        ],
+        id: "svi-annonces-vo",
+        label: "SVI annonces VO",
+        phoneNumber: "09 70 00 00 00",
+        infomediaryIds: ["leboncoin", "la-centrale"],
         sufferingMinutes: 30,
-        emilyInterception: true,
-        emilyInfomediaryId: "e-mily",
       },
     ],
     sufferingMatrix: {
@@ -165,7 +150,6 @@ const raw: ScenarioPresetInput = {
           LABEL_VO: 60,
           PORTAIL_ANNONCEUR: 120,
           DIGITAL_GROUPE: 60,
-          TELEPHONE_SVI: 30,
           CALLBOT_DEBORDEMENT: 60,
         },
         universMultiplier: { ATELIER: 2, AUTRE: 2, PRO: 1.5 },
@@ -378,29 +362,29 @@ const raw: ScenarioPresetInput = {
       tradeIn: null,
       callbacks: [],
       appointments: [],
-      contactAttempts: [{ at: T("2026-03-05T15:00:00+01:00"), channel: "APPEL", outcome: "JOINT" }],
+      contactAttempts: [{ at: T("2026-03-05T15:00:00+01:00"), channel: "APPEL", outcome: "JOINT", viaSvi: true }],
       externalCrmPush: null,
-      svi: null,
+      svi: { sviId: "svi-annonces-vo", coordinatesUnlocked: true, unlockedAt: T("2026-03-05T15:00:00+01:00") },
       suffering: { active: true, currentType: "PROPOSITION", since: T("2026-03-07T15:10:00+01:00"), history: [{ type: "PROPOSITION", at: T("2026-03-07T15:10:00+01:00") }] },
       pedestrian: { portalInfomediaryId: "leboncoin", lane: "RED", progress: 0.7, sufferingBadge: true, enteredStreetAt: T("2026-03-05T13:48:00+01:00"), waitingRoomUntil: null, evaporatedAt: null },
       isAccessibleInLms: true,
     },
-    /* ------------------- SVI Carpentras, appel manqué ---------------------- */
+    /* ---------- LeBonCoin via SVI : coordonnées masquées, jamais contacté ---------- */
     {
       id: 3950112,
       status: "A_TRAITER_EN_CONCESSION",
       concessionId: "peugeot-carpentras",
       assignedMemberId: null,
-      channel: "TELEPHONE",
+      channel: "EMAIL",
       receivedAt: T("2026-03-10T10:20:00+01:00"),
       firstHandledAt: null,
       sufferingDeadlineAt: null,
       evaporationDeadlineAt: T("2026-03-10T13:00:00+01:00"),
-      client: client({ univers: "VO", civility: "NC", lastName: "", firstName: "", mobilePhone: "+33 6 00 00 00 14" }),
-      campaign: { label: "APPELS STANDARD", campaignNumber: 40750, infomediaryId: "standard-carpentras-svi" },
+      client: client({ univers: "VO", civility: "NC", lastName: "Garnier", firstName: "Hugo", email: "h.garnier@example.org", mobilePhone: "+33 6 00 00 00 14", postalCode: "84200", city: "Carpentras" }),
+      campaign: { label: "ANNONCES VO", campaignNumber: 40750, infomediaryId: "leboncoin" },
       journal: [
-        { id: "3950112-2", at: T("2026-03-10T10:50:00+01:00"), statusAtTime: "A_TRAITER_EN_CONCESSION", actor: { kind: "SYSTEM" }, kind: "LEAD_SUFFERING", title: "LEAD EN SOUFFRANCE", comment: "Appel SVI non rappelé", suffering: true },
-        { id: "3950112-1", at: T("2026-03-10T10:20:00+01:00"), statusAtTime: "A_TRAITER_EN_CONCESSION", actor: { kind: "SYSTEM" }, kind: "LEAD_CREATED", title: "APPEL MANQUÉ (SVI touche 2)", comment: null, suffering: false },
+        { id: "3950112-2", at: T("2026-03-10T10:50:00+01:00"), statusAtTime: "A_TRAITER_EN_CONCESSION", actor: { kind: "SYSTEM" }, kind: "LEAD_SUFFERING", title: "LEAD EN SOUFFRANCE", comment: "Client non contacté via le SVI", suffering: true },
+        { id: "3950112-1", at: T("2026-03-10T10:20:00+01:00"), statusAtTime: "A_TRAITER_EN_CONCESSION", actor: { kind: "SYSTEM" }, kind: "LEAD_CREATED", title: "CRÉATION DU LEAD", comment: "Coordonnées masquées : contacter le client via le SVI", suffering: false },
       ],
       demand: EMPTY_DEMAND,
       wantedVehicle: EMPTY_WANTED_VEHICLE,
@@ -409,9 +393,9 @@ const raw: ScenarioPresetInput = {
       appointments: [],
       contactAttempts: [],
       externalCrmPush: null,
-      svi: { infomediaryId: "standard-carpentras-svi", keyPressed: "2", routedTo: "CONCESSION", active: true, emily: { intercepted: false, qualified: false, summary: "" } },
+      svi: { sviId: "svi-annonces-vo", coordinatesUnlocked: false, unlockedAt: null },
       suffering: { active: true, currentType: "SVI", since: T("2026-03-10T10:50:00+01:00"), history: [{ type: "SVI", at: T("2026-03-10T10:50:00+01:00") }] },
-      pedestrian: { portalInfomediaryId: "standard-carpentras-svi", lane: "RED", progress: 0.6, sufferingBadge: true, enteredStreetAt: T("2026-03-10T10:20:00+01:00"), waitingRoomUntil: null, evaporatedAt: null },
+      pedestrian: { portalInfomediaryId: "leboncoin", lane: "RED", progress: 0.6, sufferingBadge: true, enteredStreetAt: T("2026-03-10T10:20:00+01:00"), waitingRoomUntil: null, evaporatedAt: null },
       isAccessibleInLms: true,
     },
     /* ------------------- Spoticar en piscine, tout frais ------------------- */

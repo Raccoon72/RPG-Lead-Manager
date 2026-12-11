@@ -225,21 +225,24 @@ export const ContactAttemptSchema = z.object({
   at: IsoDateTimeSchema,
   channel: z.enum(["APPEL", "SMS", "EMAIL", "MESSAGE"]),
   outcome: z.enum(["JOINT", "MESSAGERIE", "PAS_DE_REPONSE", "ENVOYE"]),
+  /** Appel passé par le numéro SVI de mise en relation. */
+  viaSvi: z.boolean().default(false),
 });
+export type ContactAttempt = z.infer<typeof ContactAttemptSchema>;
 
 /* ------------------------------ SVI / E-MILY ------------------------------ */
 
+/** Lead d'un infomédiaire rattaché à un SVI : coordonnées masquées jusqu'au contact via le SVI. */
 export const SviStateSchema = z.object({
-  infomediaryId: IdSchema,
-  keyPressed: z.string().nullable(),
-  routedTo: z.enum(["CONCESSION", "ESELLER"]).nullable(),
-  /** Appel manqué : toujours actif tant que non rappelé (« SVI actif »). */
-  active: z.boolean(),
-  emily: z.object({
-    intercepted: z.boolean(),
-    qualified: z.boolean(),
-    summary: z.string(),
-  }),
+  sviId: IdSchema,
+  coordinatesUnlocked: z.boolean(),
+  unlockedAt: IsoDateTimeSchema.nullable(),
+});
+
+/** Lead créé par E-MILY (callbot de débordement) sur un appel non décroché. */
+export const EmilyLeadSchema = z.object({
+  qualified: z.boolean(),
+  summary: z.string(),
 });
 
 /* --------------------------- Souffrance --------------------------------- */
@@ -293,6 +296,7 @@ export const LeadStateSchema = z
     contactAttempts: z.array(ContactAttemptSchema),
     externalCrmPush: z.object({ at: IsoDateTimeSchema, externalId: z.string() }).nullable(),
     svi: SviStateSchema.nullable(),
+    emily: EmilyLeadSchema.nullable().default(null),
     suffering: SufferingStateSchema,
     pedestrian: PedestrianStateSchema,
     /** `false` = lead verrouillé/grisé dans Upyourleads (après évaporation). */
@@ -320,6 +324,12 @@ export const LeadStateSchema = z
     }
     if (lead.suffering.currentType === "SVI" && !lead.svi) {
       issue("Souffrance SVI sur un lead hors SVI", ["suffering", "currentType"]);
+    }
+    if (lead.svi && lead.svi.coordinatesUnlocked !== (lead.svi.unlockedAt !== null)) {
+      issue("Coordonnées débloquées ⇔ date de déblocage", ["svi", "unlockedAt"]);
+    }
+    if (lead.suffering.currentType === "SVI" && lead.svi?.coordinatesUnlocked) {
+      issue("Souffrance SVI sur un lead déjà contacté via le SVI", ["suffering", "currentType"]);
     }
     if (lead.demand.tradeIn && !lead.tradeIn) issue("Reprise = Oui : bloc REPRISE requis", ["tradeIn"]);
 

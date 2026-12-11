@@ -47,6 +47,7 @@ export const ScenarioPresetSchema = z
     const concessions = new Set(p.config.concessions.map((c) => c.id));
     const members = new Set(p.config.team.map((m) => m.id));
     const infomediaries = new Set(p.config.infomediaries.map((i) => i.id));
+    const sviOf = (infomediaryId: string) => p.config.svi.find((s) => s.infomediaryIds.includes(infomediaryId))?.id ?? null;
     const ids = p.initialLeads.map((l) => l.id);
     if (new Set(ids).size !== ids.length) ctx.addIssue({ code: "custom", message: "ID de lead en double", path: ["initialLeads"] });
     const start = Date.parse(p.simulationStartAt);
@@ -59,6 +60,10 @@ export const ScenarioPresetSchema = z
       if (l.assignedMemberId && !members.has(l.assignedMemberId)) ctx.addIssue({ code: "custom", message: `Membre inconnu : ${l.assignedMemberId}`, path });
       if (!infomediaries.has(l.campaign.infomediaryId)) ctx.addIssue({ code: "custom", message: `Infomédiaire inconnu : ${l.campaign.infomediaryId}`, path });
       if (!infomediaries.has(l.pedestrian.portalInfomediaryId)) ctx.addIssue({ code: "custom", message: `Portail inconnu : ${l.pedestrian.portalInfomediaryId}`, path });
+      const expectedSvi = sviOf(l.campaign.infomediaryId);
+      if ((l.svi?.sviId ?? null) !== expectedSvi) {
+        ctx.addIssue({ code: "custom", message: `Lead ${l.id} : bloc SVI attendu ${expectedSvi ?? "absent"} (infomédiaire ${l.campaign.infomediaryId})`, path: [...path, "svi"] });
+      }
       for (const e of l.journal) {
         if (e.actor.kind === "USER" && !members.has(e.actor.memberId)) ctx.addIssue({ code: "custom", message: `Acteur inconnu : ${e.actor.memberId}`, path });
       }

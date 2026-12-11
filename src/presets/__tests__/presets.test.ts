@@ -48,10 +48,17 @@ describe("preset Plaque PACA detox", () => {
     expect(p.config.concessions.map((c) => c.label)).toEqual(["Citroën Grasse", "Peugeot Carpentras", "Peugeot Orange"]);
   });
 
-  it("a exactement un infomédiaire SVI, avec son bloc SVI", () => {
-    const svi = p.config.infomediaries.filter((i) => i.type === "TELEPHONE_SVI");
-    expect(svi).toHaveLength(1);
-    expect(p.config.svi.map((s) => s.infomediaryId)).toEqual([svi[0]!.id]);
+  it("rattache LeBonCoin et La Centrale au SVI, et E-MILY à Carpentras", () => {
+    expect(p.config.svi.map((s) => s.infomediaryIds)).toEqual([["leboncoin", "la-centrale"]]);
+    expect(p.config.concessions.find((c) => c.id === "peugeot-carpentras")!.emily.infomediaryId).toBe("e-mily");
+    const masked = p.initialLeads.filter((l) => l.svi && !l.svi.coordinatesUnlocked).map((l) => l.id);
+    expect(masked).toEqual([3950112]);
+  });
+
+  it("refuse un lead dont le bloc SVI ne correspond pas à son infomédiaire", () => {
+    const raw = structuredClone(p);
+    raw.initialLeads.find((l) => l.id === 3950140)!.campaign.infomediaryId = "leboncoin";
+    expect(ScenarioPresetSchema.safeParse(raw).error!.issues.map((i) => i.message)).toEqual(["Lead 3950140 : bloc SVI attendu svi-annonces-vo (infomédiaire leboncoin)"]);
   });
 
   it("a des parcours VN et VO", () => {

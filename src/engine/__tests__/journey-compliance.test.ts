@@ -42,13 +42,18 @@ describe("évaluation du parcours", () => {
     expect(evaluateJourney(l, journeyFor(cfg, "VN"), "CLOSE_FAILURE").passed).toBe(true);
   });
 
+  it("refuse un message sur un lead aux coordonnées masquées", () => {
+    expect(() => applyLeadAction(lead(3950112), "NEW_MESSAGE", { nowMs: NOW, memberId: "nadia-roux" })).toThrow(/via le SVI/);
+  });
+
   it("passe sans parcours pour l'univers", () => {
     expect(evaluateJourney(vnLead(), undefined, "CLOSE_SUCCESS")).toMatchObject({ passed: true, checks: [] });
     expect(journeyFor(cfg, "ATELIER")).toBeUndefined();
   });
 
   it("vérifie chaque champ obligatoire possible", () => {
-    const empty = lead(3950112);
+    const anonymous = lead(3950112);
+    const empty = { ...anonymous, client: { ...anonymous.client, lastName: "", firstName: "", email: null, postalCode: "", city: "" } };
     const full: LeadState = {
       ...lead(3918279),
       client: { ...lead(3918279).client, receptivity: "HOT", consents: { telephone: "OUI", email: "OUI", sms: "NON", courrier: "NON" } },

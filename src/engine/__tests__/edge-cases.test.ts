@@ -6,7 +6,7 @@ import { scheduleFutureTask } from "../infomediary-street";
 import { createRng, type Rng } from "../random";
 import { matchStock, transferLead, type VehicleNeed } from "../stock-matcher";
 import type { SyntheticVehicle } from "../synthetic-stock-generator";
-import { perceivedValue, planBotTurn, type BotContext } from "../team-bots";
+import { applyBotActions, perceivedValue, planBotTurn, type BotContext } from "../team-bots";
 import { config, lead, t } from "./fixtures";
 
 const cfg = config();
@@ -71,5 +71,12 @@ describe("cas limites", () => {
     const actions = planBotTurn(bot("DILIGENT"), ctx([untreated], { config: closed }));
     const cb = actions.find((a) => a.type === "SCHEDULE_CALLBACK");
     expect(cb).toMatchObject({ dueMs: NOW + 24 * 3600 * 1000 });
+  });
+
+  it("un bot qui appelle un lead aux coordonnées masquées passe par le SVI", () => {
+    const masked = { ...lead(3950112), assignedMemberId: "marc-vidal" };
+    const out = applyBotActions([{ type: "CALL", memberId: "marc-vidal", leadId: 3950112 }], ctx([masked]));
+    expect(out.leads[0]!.svi!.coordinatesUnlocked).toBe(true);
+    expect(out.leads[0]!.contactAttempts.at(-1)!.viaSvi).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ import type { Univers } from "../schemas/common";
 import type { LeadState } from "../schemas/lead-state";
 import type { MandatedCustomerJourney, RequiredLeadField, UpyourleadsTenantConfig } from "../schemas/upyourleads-config";
 import { transitionSuffering } from "./infomediary-street";
-import { assertAccessible, iso, markHandled, withJournal } from "./lead-ops";
+import { areCoordinatesMasked, assertAccessible, iso, markHandled, withJournal } from "./lead-ops";
 
 export type ClosureAttempt = "CLOSE_SUCCESS" | "CLOSE_FAILURE";
 
@@ -118,7 +118,8 @@ export function applyLeadAction(lead: LeadState, action: MenuAction, ctx: { nowM
   let next = markHandled(lead, ctx.nowMs);
   if (action === "PROPOSAL_SENT") next = { ...next, status: "EN_ATTENTE_RETOUR_PROPOSITION" };
   if (action === "PUSH_EXTERNAL_CRM") next = { ...next, externalCrmPush: { at, externalId: ctx.externalId ?? `EXT-${lead.id}` } };
-  if (action === "NEW_MESSAGE") next = { ...next, contactAttempts: [...next.contactAttempts, { at, channel: "MESSAGE", outcome: "ENVOYE" }] };
+  if (action === "NEW_MESSAGE" && areCoordinatesMasked(lead)) throw new Error("Coordonnées masquées : contactez le client via le SVI");
+  if (action === "NEW_MESSAGE") next = { ...next, contactAttempts: [...next.contactAttempts, { at, channel: "MESSAGE", outcome: "ENVOYE", viaSvi: false }] };
   const j = ACTION_JOURNAL[action];
   return withJournal(next, { at, actor: { kind: "USER", memberId: ctx.memberId }, kind: j.kind, title: j.title, comment: null, suffering: false });
 }

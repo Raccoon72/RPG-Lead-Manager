@@ -49,7 +49,6 @@ export const InfomediaryTypeSchema = z.enum([
   "LABEL_VO",
   "PORTAIL_ANNONCEUR",
   "DIGITAL_GROUPE",
-  "TELEPHONE_SVI",
   /** Callbot de débordement (E-MILY) : leads créés par les appels non décrochés en concession. */
   "CALLBOT_DEBORDEMENT",
 ]);

@@ -7,7 +7,7 @@ import type { BotArchetype } from "../schemas/common";
 import type { LeadState } from "../schemas/lead-state";
 import type { TeamMember, UpyourleadsTenantConfig } from "../schemas/upyourleads-config";
 import { DAY_MS, nextOpeningAt } from "./clock-and-schedule";
-import { concessionOf, recordContactAttempt, scheduleFutureTask } from "./infomediary-street";
+import { areCoordinatesMasked, concessionOf, recordContactAttempt, scheduleFutureTask } from "./infomediary-street";
 import { applyLeadAction, closeLead, type ComplianceResult } from "./journey-compliance";
 import { iso, isOpenLead, withJournal } from "./lead-ops";
 import type { Rng } from "./random";
@@ -169,7 +169,7 @@ export function applyBotActions(actions: readonly BotAction[], ctx: BotContext):
         );
         break;
       case "CALL":
-        ok = update(a.leadId, (l) => recordContactAttempt(l, { at, channel: "APPEL", outcome: "JOINT" }, a.memberId));
+        ok = update(a.leadId, (l) => recordContactAttempt(l, { at, channel: "APPEL", outcome: "JOINT", viaSvi: areCoordinatesMasked(l) }, a.memberId));
         break;
       case "SCHEDULE_CALLBACK":
         ok = update(a.leadId, (l) => scheduleFutureTask(l, { kind: "CALLBACK", id: `bot-${a.leadId}-${ctx.nowMs}`, dueMs: a.dueMs, memberId: a.memberId, comment: "" }, { config: ctx.config, nowMs: ctx.nowMs }).lead);

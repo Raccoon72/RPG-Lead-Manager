@@ -63,8 +63,14 @@ export const EmilyUniversSettingSchema = z.object({
   takeover: EmilyTakeoverSchema,
 });
 
+/**
+ * E-MILY : callbot de débordement de la concession. Il décroche les appels que
+ * personne ne prend et crée des leads (infomédiaire de type CALLBOT_DEBORDEMENT).
+ */
 export const EmilySettingsSchema = z.object({
   enabled: z.boolean(),
+  /** Infomédiaire CALLBOT_DEBORDEMENT auquel sont attribués les leads créés par E-MILY. */
+  infomediaryId: IdSchema.nullable().default(null),
   perUnivers: z.partialRecord(EmilyUniversSchema, EmilyUniversSettingSchema),
 });
 
@@ -121,33 +127,21 @@ export const InfomediarySchema = z.object({
 });
 export type Infomediary = z.infer<typeof InfomediarySchema>;
 
-export const SviTargetSchema = z.enum(["CONCESSION", "ESELLER"]);
-
-export const SviRouteSchema = z.object({
-  key: z.string().regex(/^[0-9*#]$/, "Touche DTMF attendue (0-9, *, #)"),
+/**
+ * SVI de mise en relation rattaché à certains infomédiaires : leurs leads arrivent
+ * coordonnées masquées, et le vendeur doit appeler le numéro SVI pour joindre le
+ * client et débloquer ses coordonnées.
+ */
+export const SviConfigSchema = z.object({
+  id: IdSchema,
   label: z.string().min(1),
-  univers: UniversSchema,
-  target: SviTargetSchema,
+  /** Numéro à composer par le vendeur pour être mis en relation avec le client. */
+  phoneNumber: z.string().min(1),
+  /** Infomédiaires dont les leads passent par ce SVI. */
+  infomediaryIds: z.array(IdSchema).min(1),
+  /** Délai (minutes ouvrées) avant souffrance `SVI` si le client n'a pas été contacté via le SVI. */
+  sufferingMinutes: z.number().int().positive(),
 });
-
-export const SviConfigSchema = z
-  .object({
-    infomediaryId: IdSchema,
-    concessionId: IdSchema,
-    voiceMenuPrompt: z.string().min(1),
-    routes: z.array(SviRouteSchema).min(1),
-    /** Délai avant passage en souffrance `SVI` d'un appel non rappelé. */
-    sufferingMinutes: z.number().int().positive(),
-    /** E-MILY décroche les appels manqués avant qu'ils ne tombent en souffrance. */
-    emilyInterception: z.boolean(),
-    /** Infomédiaire (type CALLBOT_DEBORDEMENT) auquel sont attribués les leads créés par E-MILY. */
-    emilyInfomediaryId: IdSchema.nullable().default(null),
-  })
-  .superRefine((svi, ctx) => {
-    for (const key of findDuplicates(svi.routes.map((r) => r.key))) {
-      ctx.addIssue({ code: "custom", message: `Touche SVI en double : ${key}`, path: ["routes"] });
-    }
-  });
 export type SviConfig = z.infer<typeof SviConfigSchema>;
 
 /* -------------------------------------------------------------------------- */
@@ -341,6 +335,7 @@ export const UpyourleadsTenantConfigSchema = z
       ["concessions", cfg.concessions.map((c) => c.id)],
       ["infomediaries", cfg.infomediaries.map((i) => i.id)],
       ["team", cfg.team.map((m) => m.id)],
+      ["svi", cfg.svi.map((s) => s.id)],
       ["orderGiverJourneys", cfg.orderGiverJourneys.map((j) => j.univers)],
       ["sufferingMatrix", cfg.sufferingMatrix.cells.map((c) => `${c.univers}×${c.infomediaryType}`)],
     ];
@@ -354,34 +349,21 @@ export const UpyourleadsTenantConfigSchema = z
       }
     });
 
+    const sviByInfomediary = new Map<string, string>();
     cfg.svi.forEach((svi, i) => {
-      const info = infomediaries.get(svi.infomediaryId);
-      if (!info || info.type !== "TELEPHONE_SVI") {
-        ctx.addIssue({ code: "custom", message: `Le SVI doit référencer un infomédiaire de type TELEPHONE_SVI (${svi.infomediaryId})`, path: ["svi", i, "infomediaryId"] });
-      }
-      const concession = cfg.concessions.find((c) => c.id === svi.concessionId);
-      if (!concession) {
-        ctx.addIssue({ code: "custom", message: `Concession inconnue : ${svi.concessionId}`, path: ["svi", i, "concessionId"] });
-      } else {
-        if (svi.emilyInterception && !concession.emily.enabled) {
-          ctx.addIssue({ code: "custom", message: `Interception E-MILY demandée mais E-MILY inactif sur ${concession.id}`, path: ["svi", i, "emilyInterception"] });
-        }
-        if (svi.emilyInterception && infomediaries.get(svi.emilyInfomediaryId ?? "")?.type !== "CALLBOT_DEBORDEMENT") {
-          ctx.addIssue({ code: "custom", message: `Interception E-MILY : emilyInfomediaryId doit référencer un infomédiaire CALLBOT_DEBORDEMENT`, path: ["svi", i, "emilyInfomediaryId"] });
-        }
-        for (const r of svi.routes) {
-          if (!concession.openUnivers.includes(r.univers)) {
-            ctx.addIssue({ code: "custom", message: `Touche ${r.key} routée vers un univers fermé (${r.univers})`, path: ["svi", i, "routes"] });
-          }
-        }
+      for (const infoId of svi.infomediaryIds) {
+        if (!infomediaries.has(infoId)) ctx.addIssue({ code: "custom", message: `Infomédiaire inconnu : ${infoId}`, path: ["svi", i, "infomediaryIds"] });
+        const other = sviByInfomediary.get(infoId);
+        if (other) ctx.addIssue({ code: "custom", message: `${infoId} est déjà rattaché au SVI ${other}`, path: ["svi", i, "infomediaryIds"] });
+        sviByInfomediary.set(infoId, svi.id);
       }
     });
 
-    for (const [id, info] of infomediaries) {
-      if (info.type === "TELEPHONE_SVI" && !cfg.svi.some((s) => s.infomediaryId === id)) {
-        ctx.addIssue({ code: "custom", message: `Infomédiaire SVI sans bloc SVI : ${id}`, path: ["svi"] });
+    cfg.concessions.forEach((c, i) => {
+      if (c.emily.enabled && infomediaries.get(c.emily.infomediaryId ?? "")?.type !== "CALLBOT_DEBORDEMENT") {
+        ctx.addIssue({ code: "custom", message: `E-MILY actif sur ${c.id} : emily.infomediaryId doit référencer un infomédiaire CALLBOT_DEBORDEMENT`, path: ["concessions", i, "emily", "infomediaryId"] });
       }
-    }
+    });
 
     // Chaque univers ouvert × chaque type d'infomédiaire utilisé doit avoir sa cellule.
     const openUnivers = new Set(cfg.concessions.flatMap((c) => c.openUnivers));

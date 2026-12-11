@@ -1,12 +1,14 @@
 /**
  * Rue des Infomédiaires : progression des piétons, machine à états des 5
- * souffrances, SVI & E-MILY, Salle d'Attente Sécurisée et évaporation.
+ * souffrances, SVI de mise en relation, leads E-MILY, Salle d'Attente Sécurisée et évaporation.
  */
 import type { InfomediaryType, Receptivity, SufferingType, Univers } from "../schemas/common";
-import type { LeadState } from "../schemas/lead-state";
+import type { ContactAttempt, LeadState } from "../schemas/lead-state";
 import type { Concession, SviConfig, UpyourleadsTenantConfig } from "../schemas/upyourleads-config";
 import { openMinutesBetween, validateNewTask, type PlannedItem, type PlanningIssue } from "./clock-and-schedule";
-import { assertAccessible, degradeReceptivity, iso, isOpenLead, markHandled, withJournal } from "./lead-ops";
+import { areCoordinatesMasked, assertAccessible, degradeReceptivity, iso, isOpenLead, markHandled, withJournal } from "./lead-ops";
+
+export { areCoordinatesMasked };
 
 /* -------------------------------------------------------------------------- */
 /* Référentiels                                                               */
@@ -34,8 +36,15 @@ function cellOf(config: UpyourleadsTenantConfig, lead: LeadState) {
   return sufferingCell(config, lead.client.univers, infomediaryTypeOf(config, lead.pedestrian.portalInfomediaryId));
 }
 
-function sviConfigOf(config: UpyourleadsTenantConfig, infomediaryId: string): SviConfig | undefined {
-  return config.svi.find((s) => s.infomediaryId === infomediaryId);
+/** SVI de mise en relation auquel l'infomédiaire est rattaché, s'il y en a un. */
+export function sviOf(config: UpyourleadsTenantConfig, infomediaryId: string): SviConfig | null {
+  return config.svi.find((s) => s.infomediaryIds.includes(infomediaryId)) ?? null;
+}
+
+function sviById(config: UpyourleadsTenantConfig, sviId: string): SviConfig {
+  const svi = config.svi.find((s) => s.id === sviId);
+  if (!svi) throw new Error(`SVI inconnu : ${sviId}`);
+  return svi;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -79,11 +88,8 @@ export function detectSuffering(lead: LeadState, config: UpyourleadsTenantConfig
   const since = (isoTime: string) => openMinutesBetween(hours, Date.parse(isoTime), nowMs, tz);
   const follow = config.sufferingMatrix.followUpMinutes;
 
-  if (lead.svi?.active && !lead.firstHandledAt) {
-    const svi = sviConfigOf(config, lead.svi.infomediaryId);
-    const threshold = (svi?.sufferingMinutes ?? cellOf(config, lead).minutesBeforeSuffering) / (lead.svi.emily.intercepted ? EMILY_SLOWDOWN : 1);
-    if (since(lead.receivedAt) >= threshold) return "SVI";
-  }
+  // Coordonnées encore masquées : seul un contact via le SVI fait sortir de cette souffrance.
+  if (lead.svi && !lead.svi.coordinatesUnlocked && since(lead.receivedAt) >= sviById(config, lead.svi.sviId).sufferingMinutes) return "SVI";
   if (lead.appointments.some((a) => a.status === "PLANIFIE" && Date.parse(a.at) <= nowMs && since(a.at) >= follow.SUR_RDV)) return "SUR_RDV";
   if (lead.callbacks.some((c) => c.status === "PLANIFIE" && Date.parse(c.dueAt) <= nowMs && since(c.dueAt) >= follow.SUR_RAPPEL)) {
     return "SUR_RAPPEL";
@@ -92,8 +98,8 @@ export function detectSuffering(lead: LeadState, config: UpyourleadsTenantConfig
     const sent = lead.journal.find((e) => e.kind === "PROPOSAL_SENT");
     if (sent && since(sent.at) >= follow.PROPOSITION) return "PROPOSITION";
   }
-  // Un appel SVI actif relève de la souffrance SVI, pas de la souffrance classique.
-  if (!lead.firstHandledAt && !lead.svi?.active && since(lead.receivedAt) >= cellOf(config, lead).minutesBeforeSuffering) return "CLASSIQUE";
+  // Un lead aux coordonnées masquées relève de la souffrance SVI, pas de la souffrance classique.
+  if (!lead.firstHandledAt && !areCoordinatesMasked(lead) && since(lead.receivedAt) >= cellOf(config, lead).minutesBeforeSuffering) return "CLASSIQUE";
   return null;
 }
 
@@ -138,7 +144,7 @@ export function tickLead(lead: LeadState, input: StreetTickInput, events: Street
       events.push({ type: "RELEASED_FROM_WAITING_ROOM", leadId: lead.id });
     }
     if (!input.openLeadIds?.has(lead.id)) {
-      const factor = lead.svi?.emily.intercepted ? EMILY_SLOWDOWN : 1;
+      const factor = lead.emily ? EMILY_SLOWDOWN : 1;
       const delta = (openMinutesBetween(hours, moveFrom, toMs, config.timezone) * factor) / cell.minutesBeforeEvaporation;
       pedestrian.progress = Math.min(1, pedestrian.progress + delta);
     }
@@ -178,16 +184,29 @@ export function countLeadsAtRisk(leads: readonly LeadState[]): number {
 /* Actions du joueur qui agissent sur la rue                                  */
 /* -------------------------------------------------------------------------- */
 
-/** Appel, SMS, email… : prise en charge ; résout les souffrances CLASSIQUE et SVI. */
-export function recordContactAttempt(lead: LeadState, attempt: LeadState["contactAttempts"][number], memberId: string): LeadState {
+export type ContactAttemptInput = Omit<ContactAttempt, "viaSvi"> & { viaSvi?: boolean };
+
+/**
+ * Appel, SMS, email… : prise en charge ; résout la souffrance CLASSIQUE.
+ * Lead aux coordonnées masquées : seul un appel via le SVI est possible, et seul
+ * un appel abouti (JOINT) débloque les coordonnées et résout la souffrance SVI.
+ */
+export function recordContactAttempt(lead: LeadState, input: ContactAttemptInput, memberId: string): LeadState {
   assertAccessible(lead);
+  const attempt: ContactAttempt = { ...input, viaSvi: input.viaSvi ?? false };
+  if (attempt.viaSvi && (!lead.svi || attempt.channel !== "APPEL")) throw new Error("Contact via SVI : réservé aux appels sur un lead rattaché à un SVI");
+  if (!attempt.viaSvi && areCoordinatesMasked(lead)) throw new Error("Coordonnées masquées : contactez le client via le SVI");
   const at = Date.parse(attempt.at);
   let next = markHandled({ ...lead, contactAttempts: [...lead.contactAttempts, attempt] }, at);
-  if (next.svi) next = { ...next, svi: { ...next.svi, active: false } };
-  if (next.suffering.currentType === "CLASSIQUE" || next.suffering.currentType === "SVI") {
+  const unlocked = attempt.viaSvi && attempt.outcome === "JOINT" && areCoordinatesMasked(lead);
+  if (unlocked) next = { ...next, svi: { ...next.svi!, coordinatesUnlocked: true, unlockedAt: attempt.at } };
+  const resolves = next.suffering.currentType === "CLASSIQUE" || (next.suffering.currentType === "SVI" && unlocked);
+  if (resolves) {
     next = { ...next, suffering: transitionSuffering(next.suffering, null, at), pedestrian: { ...next.pedestrian, sufferingBadge: false } };
   }
-  return withJournal(next, { at: attempt.at, actor: { kind: "USER", memberId }, kind: "CALL_ATTEMPT", title: `TENTATIVE DE CONTACT (${attempt.channel})`, comment: attempt.outcome, suffering: false });
+  const title = attempt.viaSvi ? "APPEL VIA LE SVI" : `TENTATIVE DE CONTACT (${attempt.channel})`;
+  const comment = unlocked ? `${attempt.outcome} : coordonnées débloquées` : attempt.outcome;
+  return withJournal(next, { at: attempt.at, actor: { kind: "USER", memberId }, kind: "CALL_ATTEMPT", title, comment, suffering: false });
 }
 
 export interface FutureTaskInput {
@@ -270,12 +289,24 @@ export function scheduleFutureTask(
 }
 
 /* -------------------------------------------------------------------------- */
-/* SVI & E-MILY                                                               */
+/* SVI de mise en relation                                                    */
 /* -------------------------------------------------------------------------- */
 
-export function routeSviCall(svi: SviConfig, key: string): SviConfig["routes"][number] | null {
-  return svi.routes.find((r) => r.key === key) ?? null;
+/** Bloc SVI d'un nouveau lead : coordonnées masquées si l'infomédiaire passe par un SVI. */
+export function initialSviState(config: UpyourleadsTenantConfig, infomediaryId: string): LeadState["svi"] {
+  const svi = sviOf(config, infomediaryId);
+  return svi ? { sviId: svi.id, coordinatesUnlocked: false, unlockedAt: null } : null;
 }
+
+/** Fiche client telle que le vendeur la voit : sans coordonnées tant que le SVI n'a pas été utilisé. */
+export function visibleClient(lead: LeadState): LeadState["client"] {
+  if (!areCoordinatesMasked(lead)) return lead.client;
+  return { ...lead.client, email: null, landlinePhone: null, mobilePhone: null, address: "", addressComplement: "" };
+}
+
+/* -------------------------------------------------------------------------- */
+/* E-MILY : callbot de débordement                                            */
+/* -------------------------------------------------------------------------- */
 
 const EMILY_KEY: Record<Univers, "NEUF" | "OCCASION" | "ATELIER" | "AUTRE" | "PERSONNALISE"> = {
   VN: "NEUF",
@@ -287,52 +318,54 @@ const EMILY_KEY: Record<Univers, "NEUF" | "OCCASION" | "ATELIER" | "AUTRE" | "PE
 };
 
 export interface EmilyOutcome {
-  intercepted: boolean;
+  takesCall: boolean;
   qualified: boolean;
   /** Phrase d'accroche contenant « ? » : le client est mal accueilli. */
   receptivityPenalty: boolean;
 }
 
-export function emilyInterception(concession: Concession, svi: SviConfig, univers: Univers): EmilyOutcome {
+/** Ce que fait E-MILY d'un appel que personne n'a décroché, selon le réglage de l'univers. */
+export function emilyTakeover(concession: Concession, univers: Univers): EmilyOutcome {
   const setting = concession.emily.perUnivers[EMILY_KEY[univers]];
-  if (!svi.emilyInterception || !concession.emily.enabled || !setting || setting.takeover === "AUCUNE") {
-    return { intercepted: false, qualified: false, receptivityPenalty: false };
+  if (!concession.emily.enabled || !setting || setting.takeover === "AUCUNE") {
+    return { takesCall: false, qualified: false, receptivityPenalty: false };
   }
   return {
-    intercepted: true,
+    takesCall: true,
     qualified: setting.takeover === "QUALIFICATION_COMPLETE",
     receptivityPenalty: setting.hookPhrase.includes("?"),
   };
 }
 
-export interface IncomingCallInput {
+export interface MissedCallInput {
   id: number;
-  sviInfomediaryId: string;
-  key: string;
+  concessionId: string;
+  univers: Univers;
   nowMs: number;
   callerPhone: string;
   campaignNumber: number;
 }
 
-/** Appel manqué sur le SVI : routage par univers, interception E-MILY éventuelle. */
-export function createSviLead(config: UpyourleadsTenantConfig, call: IncomingCallInput): LeadState {
-  const svi = sviConfigOf(config, call.sviInfomediaryId);
-  if (!svi) throw new Error(`Pas de SVI pour ${call.sviInfomediaryId}`);
-  const route = routeSviCall(svi, call.key) ?? svi.routes[0]!;
-  const concession = concessionOf(config, svi.concessionId);
-  const emily = emilyInterception(concession, svi, route.univers);
+/**
+ * Appel non décroché en concession : E-MILY le prend (selon son réglage) et crée un
+ * lead de l'infomédiaire E-MILY, à traiter ensuite par les vendeurs. `null` si
+ * E-MILY ne prend pas l'appel (il est perdu).
+ */
+export function createEmilyLead(config: UpyourleadsTenantConfig, call: MissedCallInput): LeadState | null {
+  const concession = concessionOf(config, call.concessionId);
+  if (!concession.openUnivers.includes(call.univers)) throw new Error(`Univers ${call.univers} fermé sur ${concession.id}`);
+  const emily = emilyTakeover(concession, call.univers);
+  if (!emily.takesCall) return null;
+  // Garanti par le schéma dès qu'E-MILY est actif.
+  const infomediaryId = concession.emily.infomediaryId!;
   let receptivity: Receptivity = emily.qualified ? "WARM" : "NC";
   if (emily.receptivityPenalty) receptivity = degradeReceptivity(receptivity);
   const at = iso(call.nowMs);
-  // Un appel repris par E-MILY devient un lead de l'infomédiaire E-MILY (portail et campagne propres).
-  // emilyInfomediaryId est garanti par le schéma dès que l'interception est active.
-  const sourceId = emily.intercepted ? svi.emilyInfomediaryId! : svi.infomediaryId;
-  const label = config.infomediaries.find((i) => i.id === sourceId)!.label;
-  const title = emily.intercepted ? `LEAD E-MILY : APPEL NON DÉCROCHÉ (SVI touche ${route.key})` : `APPEL MANQUÉ (SVI touche ${route.key})`;
+  const label = config.infomediaries.find((i) => i.id === infomediaryId)!.label;
   return {
     id: call.id,
     status: "A_TRAITER_EN_CONCESSION",
-    concessionId: svi.concessionId,
+    concessionId: concession.id,
     assignedMemberId: null,
     channel: "TELEPHONE",
     receivedAt: at,
@@ -340,7 +373,7 @@ export function createSviLead(config: UpyourleadsTenantConfig, call: IncomingCal
     sufferingDeadlineAt: null,
     evaporationDeadlineAt: null,
     client: {
-      univers: route.univers,
+      univers: call.univers,
       receptivity,
       customerType: "PARTICULIER",
       civility: "NC",
@@ -356,17 +389,15 @@ export function createSviLead(config: UpyourleadsTenantConfig, call: IncomingCal
       postalCode: "",
       city: "",
       source: "",
-      subject: `Appel manqué — ${route.label}`,
+      subject: "Appel non décroché en concession",
       note: "",
       consents: { telephone: "NON_RENSEIGNE", email: "NON_RENSEIGNE", sms: "NON_RENSEIGNE", courrier: "NON_RENSEIGNE" },
       dataRetentionOptOut: false,
     },
-    campaign: { label: `APPELS ${label}`.toUpperCase(), campaignNumber: call.campaignNumber, infomediaryId: sourceId },
+    campaign: { label: `APPELS ${label}`.toUpperCase(), campaignNumber: call.campaignNumber, infomediaryId },
     journal: [
-      ...(emily.intercepted
-        ? [{ id: `${call.id}-2`, at, statusAtTime: "A_TRAITER_EN_CONCESSION" as const, actor: { kind: "EMILY" as const }, kind: "EMILY_INTERCEPTION" as const, title: "APPEL PRIS EN CHARGE PAR E-MILY", comment: emily.qualified ? "Pré-qualification réalisée" : "Message pris", suffering: false }]
-        : []),
-      { id: `${call.id}-1`, at, statusAtTime: "A_TRAITER_EN_CONCESSION", actor: { kind: "SYSTEM" }, kind: "LEAD_CREATED", title, comment: null, suffering: false },
+      { id: `${call.id}-2`, at, statusAtTime: "A_TRAITER_EN_CONCESSION", actor: { kind: "EMILY" }, kind: "EMILY_INTERCEPTION", title: "APPEL PRIS EN CHARGE PAR E-MILY", comment: emily.qualified ? "Pré-qualification réalisée" : "Message pris", suffering: false },
+      { id: `${call.id}-1`, at, statusAtTime: "A_TRAITER_EN_CONCESSION", actor: { kind: "SYSTEM" }, kind: "LEAD_CREATED", title: "LEAD E-MILY : APPEL NON DÉCROCHÉ", comment: null, suffering: false },
     ],
     demand: { requestType: null, tradeIn: false, financing: false, saleToDealer: false, testDriveRequest: false, urgent: false, details: "" },
     wantedVehicle: {
@@ -378,16 +409,10 @@ export function createSviLead(config: UpyourleadsTenantConfig, call: IncomingCal
     appointments: [],
     contactAttempts: [],
     externalCrmPush: null,
-    svi: {
-      infomediaryId: svi.infomediaryId,
-      keyPressed: call.key,
-      routedTo: route.target,
-      active: true,
-      emily: { intercepted: emily.intercepted, qualified: emily.qualified, summary: emily.qualified ? `Projet ${route.label}, rappel souhaité` : "" },
-    },
+    svi: initialSviState(config, infomediaryId),
+    emily: { qualified: emily.qualified, summary: emily.qualified ? `Projet ${call.univers}, rappel souhaité` : "" },
     suffering: { active: false, currentType: null, since: null, history: [] },
-    pedestrian: { portalInfomediaryId: sourceId, lane: "GREEN", progress: 0, sufferingBadge: false, enteredStreetAt: at, waitingRoomUntil: null, evaporatedAt: null },
+    pedestrian: { portalInfomediaryId: infomediaryId, lane: "GREEN", progress: 0, sufferingBadge: false, enteredStreetAt: at, waitingRoomUntil: null, evaporatedAt: null },
     isAccessibleInLms: true,
   };
 }
-

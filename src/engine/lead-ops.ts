@@ -28,3 +28,8 @@ export function degradeReceptivity(r: Receptivity): Receptivity {
 export function markHandled(lead: LeadState, nowMs: number): LeadState {
   return lead.firstHandledAt ? lead : { ...lead, firstHandledAt: iso(nowMs) };
 }
+
+/** Lead d'un infomédiaire rattaché à un SVI dont le client n'a pas encore été joint via le SVI. */
+export function areCoordinatesMasked(lead: LeadState): boolean {
+  return lead.svi !== null && !lead.svi.coordinatesUnlocked;
+}

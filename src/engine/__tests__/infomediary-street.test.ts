@@ -3,12 +3,15 @@ import { LeadStateSchema, type LeadState } from "../../schemas/lead-state";
 import {
   concessionOf,
   countLeadsAtRisk,
-  createSviLead,
+  areCoordinatesMasked,
+  createEmilyLead,
   detectSuffering,
-  emilyInterception,
+  emilyTakeover,
+  initialSviState,
+  sviOf,
+  visibleClient,
   infomediaryTypeOf,
   recordContactAttempt,
-  routeSviCall,
   scheduleFutureTask,
   sufferingCell,
   tickLead,
@@ -25,8 +28,8 @@ const tick = (l: LeadState, from: string, to: string, open?: number[]) => {
   const out = tickLead(l, { config: cfg, fromMs: t(from), toMs: t(to), openLeadIds: open ? new Set(open) : undefined }, events);
   return { lead: out, events };
 };
-const call = (key: string, id = 9000001) =>
-  createSviLead(cfg, { id, sviInfomediaryId: "standard-carpentras-svi", key, nowMs: t("2026-03-10T11:00:00+01:00"), callerPhone: "+33 6 00 00 00 99", campaignNumber: 1 });
+const call = (univers: "VN" | "VO" | "ATELIER" | "AUTRE" | "PRO", id = 9000001) =>
+  createEmilyLead(cfg, { id, concessionId: "peugeot-carpentras", univers, nowMs: t("2026-03-10T11:00:00+01:00"), callerPhone: "+33 6 00 00 00 99", campaignNumber: 1 });
 
 describe("référentiels", () => {
   it("lèvent une erreur sur un identifiant inconnu", () => {
@@ -58,20 +61,6 @@ describe("détection des 5 souffrances", () => {
     const l = lead(3950140); // Spoticar VO reçu 10:55, matrice VO × LABEL_VO = 60 min
     expect(detectSuffering(l, cfg, t("2026-03-10T11:30:00+01:00"))).toBeNull();
     expect(detectSuffering(l, cfg, t("2026-03-10T14:56:00+01:00"))).toBe("CLASSIQUE");
-  });
-
-  it("SVI : appel manqué non rappelé, ralenti par E-MILY", () => {
-    const l = lead(3950112); // reçu 10:20, SVI 30 min
-    expect(detectSuffering(l, cfg, t("2026-03-10T10:45:00+01:00"))).toBeNull();
-    expect(detectSuffering(l, cfg, t("2026-03-10T10:50:00+01:00"))).toBe("SVI");
-    const intercepted = { ...l, svi: { ...l.svi!, emily: { intercepted: true, qualified: false, summary: "" } } };
-    expect(detectSuffering(intercepted, cfg, t("2026-03-10T10:50:00+01:00"))).toBeNull();
-    expect(detectSuffering(intercepted, cfg, t("2026-03-10T11:20:00+01:00"))).toBe("SVI");
-  });
-
-  it("SVI sans bloc SVI : retombe sur le délai de la matrice", () => {
-    const l = { ...lead(3950112), svi: { ...lead(3950112).svi!, infomediaryId: "inconnu" } };
-    expect(detectSuffering(l, cfg, t("2026-03-10T10:50:00+01:00"))).toBe("SVI");
   });
 
   it("SUR_RAPPEL : rappel échu non tenu", () => {
@@ -147,9 +136,9 @@ describe("tick de la rue", () => {
     expect(tick(l, "2026-03-10T11:00:00+01:00", "2026-03-10T11:10:00+01:00").lead.suffering.currentType).toBe("CLASSIQUE");
   });
 
-  it("ralentit la fuite d'un appel intercepté par E-MILY", () => {
-    const fast = tick({ ...call("1"), svi: { ...call("1").svi!, emily: { intercepted: false, qualified: false, summary: "" } } }, "2026-03-10T11:00:00+01:00", "2026-03-10T11:20:00+01:00").lead;
-    const slow = tick(call("1"), "2026-03-10T11:00:00+01:00", "2026-03-10T11:20:00+01:00").lead;
+  it("ralentit la fuite d'un lead pris en charge par E-MILY", () => {
+    const fast = tick({ ...call("VN")!, emily: null }, "2026-03-10T11:00:00+01:00", "2026-03-10T11:20:00+01:00").lead;
+    const slow = tick(call("VN")!, "2026-03-10T11:00:00+01:00", "2026-03-10T11:20:00+01:00").lead;
     expect(slow.pedestrian.progress).toBeCloseTo(fast.pedestrian.progress / 2);
   });
 
@@ -198,13 +187,44 @@ describe("Salle d'Attente Sécurisée", () => {
 });
 
 describe("prise en charge", () => {
-  it("un appel résout la souffrance SVI et coupe le SVI actif", () => {
-    const l = tick(lead(3950112), "2026-03-10T11:00:00+01:00", "2026-03-10T11:01:00+01:00").lead;
-    const out = recordContactAttempt(l, { at: "2026-03-10T11:05:00+01:00", channel: "APPEL", outcome: "JOINT" }, "nadia-roux");
-    expect(out.svi!.active).toBe(false);
+  it("coordonnées masquées : seul un appel via le SVI est possible", () => {
+    const l = lead(3950112);
+    expect(areCoordinatesMasked(l)).toBe(true);
+    expect(() => recordContactAttempt(l, { at: "2026-03-10T11:05:00+01:00", channel: "APPEL", outcome: "JOINT" }, "nadia-roux")).toThrow(/via le SVI/);
+    expect(() => recordContactAttempt(l, { at: "2026-03-10T11:05:00+01:00", channel: "SMS", outcome: "ENVOYE", viaSvi: true }, "nadia-roux")).toThrow(/réservé aux appels/);
+    expect(() => recordContactAttempt(lead(3950140), { at: "2026-03-10T11:05:00+01:00", channel: "APPEL", outcome: "JOINT", viaSvi: true }, "nadia-roux")).toThrow(/réservé aux appels/);
+  });
+
+  it("un appel SVI sans réponse ne débloque rien ; un appel abouti débloque et résout la souffrance SVI", () => {
+    const l = lead(3950112);
+    const missed = recordContactAttempt(l, { at: "2026-03-10T11:05:00+01:00", channel: "APPEL", outcome: "PAS_DE_REPONSE", viaSvi: true }, "nadia-roux");
+    expect(missed.svi!.coordinatesUnlocked).toBe(false);
+    expect(missed.suffering.currentType).toBe("SVI");
+    expect(missed.journal[0]!.title).toBe("APPEL VIA LE SVI");
+    const out = recordContactAttempt(missed, { at: "2026-03-10T11:10:00+01:00", channel: "APPEL", outcome: "JOINT", viaSvi: true }, "nadia-roux");
+    expect(out.svi).toEqual({ sviId: "svi-annonces-vo", coordinatesUnlocked: true, unlockedAt: "2026-03-10T11:10:00+01:00" });
     expect(out.suffering.active).toBe(false);
+    expect(out.journal[0]!.comment).toBe("JOINT : coordonnées débloquées");
     expect(out.firstHandledAt).toBe("2026-03-10T10:05:00.000Z");
+    expect(recordContactAttempt(out, { at: "2026-03-10T11:20:00+01:00", channel: "SMS", outcome: "ENVOYE" }, "nadia-roux").contactAttempts).toHaveLength(3);
     valid(out);
+  });
+
+  it("masque les coordonnées du client tant que le SVI n'a pas été utilisé", () => {
+    const l = lead(3950112);
+    expect(visibleClient(l)).toMatchObject({ lastName: "Garnier", email: null, mobilePhone: null, address: "" });
+    const unlocked = { ...l, svi: { ...l.svi!, coordinatesUnlocked: true, unlockedAt: "2026-03-10T11:10:00+01:00" } };
+    expect(visibleClient(unlocked).mobilePhone).toBe("+33 6 00 00 00 14");
+    const plain = lead(3950140);
+    expect(visibleClient(plain)).toBe(plain.client);
+  });
+
+  it("tombe en souffrance SVI après le délai du SVI, pas en souffrance classique", () => {
+    const fresh = { ...lead(3950112), suffering: { active: false, currentType: null, since: null, history: [] }, pedestrian: { ...lead(3950112).pedestrian, sufferingBadge: false } };
+    expect(detectSuffering(fresh, cfg, t("2026-03-10T10:45:00+01:00"))).toBeNull();
+    expect(detectSuffering(fresh, cfg, t("2026-03-10T10:50:00+01:00"))).toBe("SVI");
+    const unlocked = { ...fresh, firstHandledAt: null, svi: { ...fresh.svi!, coordinatesUnlocked: true, unlockedAt: "2026-03-10T10:30:00+01:00" } };
+    expect(detectSuffering(unlocked, cfg, t("2026-03-10T10:50:00+01:00"))).toBeNull();
   });
 
   it("une tentative ne résout pas une souffrance sur rappel", () => {
@@ -214,63 +234,55 @@ describe("prise en charge", () => {
   });
 });
 
-describe("SVI & E-MILY", () => {
-  const svi = cfg.svi[0]!;
+describe("SVI de mise en relation", () => {
+  it("rattache les leads des infomédiaires concernés", () => {
+    expect(sviOf(cfg, "leboncoin")!.id).toBe("svi-annonces-vo");
+    expect(sviOf(cfg, "spoticar")).toBeNull();
+    expect(initialSviState(cfg, "la-centrale")).toEqual({ sviId: "svi-annonces-vo", coordinatesUnlocked: false, unlockedAt: null });
+    expect(initialSviState(cfg, "customer-first")).toBeNull();
+    const ghost = { ...lead(3950112), svi: { sviId: "inconnu", coordinatesUnlocked: false, unlockedAt: null } };
+    expect(() => detectSuffering(ghost, cfg, t("2026-03-10T11:00:00+01:00"))).toThrow(/SVI inconnu/);
+  });
+});
+
+describe("E-MILY, callbot de débordement", () => {
   const carpentras = cfg.concessions.find((c) => c.id === "peugeot-carpentras")!;
 
-  it("route chaque touche vers son univers", () => {
-    expect(routeSviCall(svi, "9")).toMatchObject({ univers: "VO", target: "ESELLER" });
-    expect(routeSviCall(svi, "7")).toBeNull();
+  it("crée un lead E-MILY à traiter par les vendeurs", () => {
+    const l = call("VN", 1)!;
+    expect(l.campaign).toMatchObject({ infomediaryId: "e-mily", label: "APPELS E-MILY (APPELS NON DÉCROCHÉS)" });
+    expect(l.pedestrian.portalInfomediaryId).toBe("e-mily");
+    expect(infomediaryTypeOf(cfg, "e-mily")).toBe("CALLBOT_DEBORDEMENT");
+    expect(l.journal.map((e) => e.title)).toEqual(["APPEL PRIS EN CHARGE PAR E-MILY", "LEAD E-MILY : APPEL NON DÉCROCHÉ"]);
+    expect(l).toMatchObject({ assignedMemberId: null, svi: null, emily: { qualified: true, summary: "Projet VN, rappel souhaité" } });
+    expect(l.client.receptivity).toBe("WARM");
+    valid(l);
   });
 
-  it("E-MILY pré-qualifie les occasions et prend un message à l'atelier", () => {
-    const vo = call("2");
-    expect(vo.client.univers).toBe("VO");
-    expect(vo.svi!.emily).toMatchObject({ intercepted: true, qualified: true });
-    expect(vo.client.receptivity).toBe("WARM");
-    expect(vo.journal[0]!.kind).toBe("EMILY_INTERCEPTION");
-    valid(vo);
-    const atelier = call("3");
-    expect(atelier.svi!.emily).toMatchObject({ intercepted: true, qualified: false });
+  it("pré-qualifie les occasions, prend un message à l'atelier, laisse filer le reste", () => {
+    expect(call("VO")!.emily!.qualified).toBe(true);
+    const atelier = call("ATELIER")!;
+    expect(atelier.emily).toEqual({ qualified: false, summary: "" });
     expect(atelier.client.receptivity).toBe("NC");
-    expect(call("7").client.univers).toBe("VN"); // touche inconnue : première route
+    expect(atelier.journal[0]!.comment).toBe("Message pris");
+    expect(call("AUTRE")).toBeNull();
+    expect(call("PRO")).toBeNull();
+    expect(emilyTakeover({ ...carpentras, emily: { ...carpentras.emily, enabled: false } }, "VO").takesCall).toBe(false);
   });
 
-  it("n'intercepte pas sans E-MILY, sans réglage ou avec prise en charge AUCUNE", () => {
-    expect(emilyInterception({ ...carpentras, emily: { ...carpentras.emily, enabled: false } }, svi, "VO").intercepted).toBe(false);
-    expect(emilyInterception(carpentras, svi, "PRO").intercepted).toBe(false);
-    expect(emilyInterception(carpentras, svi, "AUTRE").intercepted).toBe(false);
-    expect(emilyInterception(carpentras, { ...svi, emilyInterception: false }, "VO").intercepted).toBe(false);
+  it("refuse un univers fermé", () => {
+    const closed = structuredClone(cfg);
+    closed.concessions[1]!.openUnivers = ["VN"];
+    expect(() => createEmilyLead(closed, { id: 1, concessionId: "peugeot-carpentras", univers: "VO", nowMs: 0, callerPhone: "x", campaignNumber: 1 })).toThrow(/fermé/);
   });
 
   it("pénalise la réceptivité si la phrase d'accroche contient « ? »", () => {
     const bad = structuredClone(cfg);
     bad.concessions[1]!.emily.perUnivers.OCCASION!.hookPhrase = "Bonjour, que puis-je pour vous ?";
-    const l = createSviLead(bad, { id: 1, sviInfomediaryId: "standard-carpentras-svi", key: "2", nowMs: 0, callerPhone: "x", campaignNumber: 1 });
+    const l = createEmilyLead(bad, { id: 1, concessionId: "peugeot-carpentras", univers: "VO", nowMs: 0, callerPhone: "x", campaignNumber: 1 })!;
     expect(l.client.receptivity).toBe("COLD");
     expect(degradeReceptivity("HOT")).toBe("WARM");
     expect(degradeReceptivity("NC")).toBe("COLD");
   });
-
-  it("un appel non décroché repris par E-MILY devient un lead de l'infomédiaire E-MILY", () => {
-    const l = call("1", 1);
-    expect(l.campaign.infomediaryId).toBe("e-mily");
-    expect(l.pedestrian.portalInfomediaryId).toBe("e-mily");
-    expect(infomediaryTypeOf(cfg, l.pedestrian.portalInfomediaryId)).toBe("CALLBOT_DEBORDEMENT");
-    expect(l.campaign.label).toBe("APPELS E-MILY (APPELS NON DÉCROCHÉS)");
-    expect(l.journal.at(-1)!.title).toBe("LEAD E-MILY : APPEL NON DÉCROCHÉ (SVI touche 1)");
-    expect(l.svi).toMatchObject({ infomediaryId: "standard-carpentras-svi", emily: { intercepted: true } });
-    expect(l.assignedMemberId).toBeNull();
-  });
-
-  it("refuse un infomédiaire sans SVI et ne pré-qualifie pas hors interception", () => {
-    expect(() => createSviLead(cfg, { id: 1, sviInfomediaryId: "leboncoin", key: "1", nowMs: 0, callerPhone: "x", campaignNumber: 1 })).toThrow();
-    const off = structuredClone(cfg);
-    off.svi[0]!.emilyInterception = false;
-    const l = createSviLead(off, { id: 1, sviInfomediaryId: "standard-carpentras-svi", key: "2", nowMs: 0, callerPhone: "x", campaignNumber: 1 });
-    expect(l.journal).toHaveLength(1);
-    expect(l.svi!.emily.summary).toBe("");
-    expect(l.pedestrian.portalInfomediaryId).toBe("standard-carpentras-svi");
-    expect(l.journal[0]!.title).toBe("APPEL MANQUÉ (SVI touche 2)");
-  });
 });
+
