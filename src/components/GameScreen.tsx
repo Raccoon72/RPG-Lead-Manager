@@ -20,9 +20,6 @@ function UYLContent() {
     case "MY_TASKS":
     case "LEADS": return <LeadListView />;
     case "LEAD_DETAIL": return <LeadDetailView />;
-    case "REPORTING": return <ReportingView />;
-    case "STOCK": return <StockView />;
-    case "ADMIN_CONCESSION": return <AdminConcessionView />;
     case "PLANNING":
       return (
         <div className="flex items-center justify-center h-full text-sm text-gray-400">
@@ -48,6 +45,7 @@ function UYLContent() {
 
 export default function GameScreen() {
   const callWidgetLeadId = useGameStore((s) => s.gameState?.callWidgetLeadId ?? null);
+  const managerMode = useGameStore((s) => s.gameState?.managerMode ?? false);
 
   return (
     <div className="flex flex-col overflow-hidden" style={{ height: "100dvh" }}>
@@ -60,20 +58,21 @@ export default function GameScreen() {
         <TemptationDock />
       </div>
 
-      {/* Zone basse : Clone Upyourleads (72vh) */}
-      <div className="flex flex-1 overflow-hidden" style={{ background: "#F4F5F7" }}>
-        {/* Sidebar */}
-        <UYLSidebar />
-
-        {/* Contenu principal */}
-        <div className="flex flex-col flex-1 overflow-hidden">
-          <UYLTopBar />
-          <div className="flex-1 overflow-hidden relative bg-white">
-            <UYLContent />
-            {callWidgetLeadId !== null && <CallWidget />}
+      {/* Zone basse : mode Encadrant ou clone Upyourleads */}
+      {managerMode ? (
+        <ManagerView />
+      ) : (
+        <div className="flex flex-1 overflow-hidden" style={{ background: "#F4F5F7" }}>
+          <UYLSidebar />
+          <div className="flex flex-col flex-1 overflow-hidden">
+            <UYLTopBar />
+            <div className="flex-1 overflow-hidden relative bg-white">
+              <UYLContent />
+              {callWidgetLeadId !== null && <CallWidget />}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
