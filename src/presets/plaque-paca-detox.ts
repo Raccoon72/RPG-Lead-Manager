@@ -227,16 +227,17 @@ const raw: ScenarioPresetInput = {
       { id: "helene-marchetti", displayName: "Hélène Marchetti", role: "DIRECTEUR", concessionIds: ["citroen-grasse", "peugeot-carpentras", "peugeot-orange"], univers: ["VN", "VO", "PRO"], note: "Directrice de plaque" },
       { id: "yann-legoff", displayName: "Yann Le Goff", role: "CHEF_DES_VENTES", concessionIds: ["peugeot-carpentras", "peugeot-orange"], univers: ["VN", "VO"], brands: ["PEUGEOT"] },
       { id: "sophie-arnaud", displayName: "Sophie Arnaud", role: "CHEF_DES_VENTES", concessionIds: ["citroen-grasse"], univers: ["VN", "VO"], brands: ["CITROEN"] },
-      { id: "karim-belaid", displayName: "Karim Belaïd", role: "VENDEUR", concessionIds: ["citroen-grasse"], univers: ["VO"], brands: ["CITROEN"], note: "VO GRASSE" },
+      { id: "karim-belaid", displayName: "Karim Belaïd", role: "VENDEUR", concessionIds: ["citroen-grasse"], univers: ["VO"], brands: ["CITROEN"], note: "VO GRASSE", restDays: ["TUE"] },
       { id: "lucas-ferrand", displayName: "Lucas Ferrand", role: "VENDEUR", concessionIds: ["citroen-grasse"], univers: ["VN"], brands: ["CITROEN"] },
       { id: "marc-vidal", displayName: "Marc Vidal", role: "VENDEUR", concessionIds: ["peugeot-orange"], univers: ["VN", "VO"], brands: ["PEUGEOT"], bot: { archetype: "CHERRY_PICKER", intensity: 0.8 } },
       { id: "julien-peyre", displayName: "Julien Peyre", role: "VENDEUR", concessionIds: ["peugeot-orange"], univers: ["VO"], brands: ["PEUGEOT"], bot: { archetype: "OVERWHELMED", intensity: 0.6 } },
-      { id: "robin-faure", displayName: "Robin Faure", role: "VENDEUR", concessionIds: ["peugeot-orange"], univers: ["VN"], brands: ["PEUGEOT"], absent: true, note: "VN/VD" },
+      { id: "robin-faure", displayName: "Robin Faure", role: "VENDEUR", concessionIds: ["peugeot-orange"], univers: ["VN"], brands: ["PEUGEOT"], absent: true, note: "VN/VD", restDays: ["MON", "TUE", "WED"] },
       { id: "nadia-roux", displayName: "Nadia Roux", role: "VENDEUR", concessionIds: ["peugeot-carpentras"], univers: ["VO"], brands: ["PEUGEOT"], bot: { archetype: "STOCK_BLIND", intensity: 0.7 } },
       { id: "thomas-girard", displayName: "Thomas Girard", role: "VENDEUR", concessionIds: ["peugeot-carpentras"], univers: ["VN"], brands: ["PEUGEOT"], bot: { archetype: "FOLLOWUP_HOARDER", intensity: 0.7 } },
       { id: "ines-morel", displayName: "Inès Morel", role: "ESELLER", concessionIds: ["peugeot-carpentras", "peugeot-orange"], univers: ["VN", "VO", "PRO"], note: "Vendeuse Web", bot: { archetype: "PROTOCOL_SKIPPER", intensity: 0.6 } },
     ],
     report: { executivePasscode: "PACA-2026", anonymizeExecutiveReport: true },
+    roi: { averageMarginPerSaleEur: 1200, appointmentToSaleRate: 0.3 },
   },
   initialLeads: [
     /* ------------------- Fiche école #3918279 ------------------------------ */
@@ -312,7 +313,7 @@ const raw: ScenarioPresetInput = {
         waitingRoomUntil: null,
         evaporatedAt: null,
       },
-      locked: false,
+      isAccessibleInLms: true,
     },
     /* ------------------- Customer First, classique ------------------------- */
     {
@@ -341,7 +342,7 @@ const raw: ScenarioPresetInput = {
       svi: null,
       suffering: { active: true, currentType: "CLASSIQUE", since: T("2026-03-10T10:40:00+01:00"), history: [{ type: "CLASSIQUE", at: T("2026-03-10T10:40:00+01:00") }] },
       pedestrian: { portalInfomediaryId: "customer-first", lane: "ORANGE", progress: 0.45, sufferingBadge: true, enteredStreetAt: T("2026-03-10T09:40:00+01:00"), waitingRoomUntil: null, evaporatedAt: null },
-      locked: false,
+      isAccessibleInLms: true,
     },
     /* ------------------- LeBonCoin, souffrance proposition ----------------- */
     {
@@ -371,7 +372,7 @@ const raw: ScenarioPresetInput = {
       svi: null,
       suffering: { active: true, currentType: "PROPOSITION", since: T("2026-03-07T15:10:00+01:00"), history: [{ type: "PROPOSITION", at: T("2026-03-07T15:10:00+01:00") }] },
       pedestrian: { portalInfomediaryId: "leboncoin", lane: "RED", progress: 0.7, sufferingBadge: true, enteredStreetAt: T("2026-03-05T13:48:00+01:00"), waitingRoomUntil: null, evaporatedAt: null },
-      locked: false,
+      isAccessibleInLms: true,
     },
     /* ------------------- SVI Carpentras, appel manqué ---------------------- */
     {
@@ -400,7 +401,7 @@ const raw: ScenarioPresetInput = {
       svi: { infomediaryId: "standard-carpentras-svi", keyPressed: "2", routedTo: "CONCESSION", active: true, emily: { intercepted: false, qualified: false, summary: "" } },
       suffering: { active: true, currentType: "SVI", since: T("2026-03-10T10:50:00+01:00"), history: [{ type: "SVI", at: T("2026-03-10T10:50:00+01:00") }] },
       pedestrian: { portalInfomediaryId: "standard-carpentras-svi", lane: "RED", progress: 0.6, sufferingBadge: true, enteredStreetAt: T("2026-03-10T10:20:00+01:00"), waitingRoomUntil: null, evaporatedAt: null },
-      locked: false,
+      isAccessibleInLms: true,
     },
     /* ------------------- Spoticar en piscine, tout frais ------------------- */
     {
@@ -428,7 +429,7 @@ const raw: ScenarioPresetInput = {
       svi: null,
       suffering: NOT_SUFFERING,
       pedestrian: { portalInfomediaryId: "spoticar", lane: "GREEN", progress: 0.05, sufferingBadge: false, enteredStreetAt: T("2026-03-10T10:55:00+01:00"), waitingRoomUntil: null, evaporatedAt: null },
-      locked: false,
+      isAccessibleInLms: true,
     },
     /* ------------------- RDV à confirmer : Salle d'Attente ----------------- */
     {
@@ -459,7 +460,7 @@ const raw: ScenarioPresetInput = {
       svi: null,
       suffering: NOT_SUFFERING,
       pedestrian: { portalInfomediaryId: "customer-first", lane: "WAITING_ROOM", progress: 0.3, sufferingBadge: false, enteredStreetAt: T("2026-03-09T10:12:00+01:00"), waitingRoomUntil: T("2026-03-10T15:00:00+01:00"), evaporatedAt: null },
-      locked: false,
+      isAccessibleInLms: true,
     },
   ],
 };

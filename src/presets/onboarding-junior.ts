@@ -172,7 +172,7 @@ const raw: ScenarioPresetInput = {
       svi: null,
       suffering: NOT_SUFFERING,
       pedestrian: { portalInfomediaryId: "flux-constructeur", lane: "GREEN", progress: 0.02, sufferingBadge: false, enteredStreetAt: "2026-03-02T08:50:00+01:00", waitingRoomUntil: null, evaporatedAt: null },
-      locked: false,
+      isAccessibleInLms: true,
     },
     {
       id: 1000002,
@@ -214,7 +214,7 @@ const raw: ScenarioPresetInput = {
       svi: null,
       suffering: NOT_SUFFERING,
       pedestrian: { portalInfomediaryId: "portail-annonces", lane: "GREEN", progress: 0.01, sufferingBadge: false, enteredStreetAt: "2026-03-02T08:58:00+01:00", waitingRoomUntil: null, evaporatedAt: null },
-      locked: false,
+      isAccessibleInLms: true,
     },
   ],
 };

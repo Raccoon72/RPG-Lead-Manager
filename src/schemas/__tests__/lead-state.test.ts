@@ -25,7 +25,7 @@ describe("LeadStateSchema", () => {
     lead.pedestrian.lane = "EVAPORATED";
     lead.pedestrian.evaporatedAt = "2026-03-10T12:30:00+01:00";
     expect(messages(lead).join()).toMatch(/verrouillé/);
-    lead.locked = true;
+    lead.isAccessibleInLms = false;
     expect(messages(lead)).toEqual([]);
   });
 

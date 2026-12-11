@@ -295,15 +295,15 @@ export const LeadStateSchema = z
     svi: SviStateSchema.nullable(),
     suffering: SufferingStateSchema,
     pedestrian: PedestrianStateSchema,
-    /** Lead verrouillé/grisé dans Upyourleads (après évaporation). */
-    locked: z.boolean(),
+    /** `false` = lead verrouillé/grisé dans Upyourleads (après évaporation). */
+    isAccessibleInLms: z.boolean(),
   })
   .superRefine((lead, ctx) => {
     const issue = (message: string, path: (string | number)[]) => ctx.addIssue({ code: "custom", message, path });
 
     const evaporated = lead.pedestrian.lane === "EVAPORATED";
     if (evaporated !== (lead.status === "EVAPORE")) issue("Piéton évaporé ⇔ statut EVAPORE", ["status"]);
-    if (evaporated && !lead.locked) issue("Un lead évaporé doit être verrouillé", ["locked"]);
+    if (evaporated && lead.isAccessibleInLms) issue("Un lead évaporé doit être verrouillé", ["isAccessibleInLms"]);
     if (evaporated && !lead.pedestrian.evaporatedAt) issue("evaporatedAt requis", ["pedestrian", "evaporatedAt"]);
 
     if (lead.suffering.active !== lead.pedestrian.sufferingBadge) {

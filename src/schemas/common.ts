@@ -67,6 +67,7 @@ export type SufferingType = z.infer<typeof SufferingTypeSchema>;
 
 /** Bots IA joués par l'équipe virtuelle et corrigés par l'encadrant. */
 export const BotArchetypeSchema = z.enum([
+  "DILIGENT",
   "CHERRY_PICKER",
   "STOCK_BLIND",
   "OVERWHELMED",

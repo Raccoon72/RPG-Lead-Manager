@@ -228,6 +228,8 @@ export const OrderGiverJourneySchema = z.object({
   externalCrmName: z.string().optional(),
 });
 export type OrderGiverJourney = z.infer<typeof OrderGiverJourneySchema>;
+/** Nom utilisé par le moteur : parcours client mandaté par le donneur d'ordres. */
+export type MandatedCustomerJourney = OrderGiverJourney;
 
 /* -------------------------------------------------------------------------- */
 /* 5. Faux parc synthétique (JAMAIS connecté ni importé)                      */
@@ -280,6 +282,8 @@ export const TeamMemberSchema = z
     /** Vide = toutes les marques (« Toutes les marques » dans la modale de transfert). */
     brands: z.array(z.string()).default([]),
     absent: z.boolean().default(false),
+    /** Jours de repos (hachurés dans le planning du vendeur). */
+    restDays: z.array(WeekdaySchema).default([]),
     /** Note libre affichée sous le nom (ex. « VN/VD jeudi vendredi samedi »). */
     note: z.string().default(""),
     /** Membre joué par l'IA. */
@@ -319,6 +323,13 @@ export const UpyourleadsTenantConfigSchema = z
       executivePasscode: z.string().min(6),
       anonymizeExecutiveReport: z.boolean(),
     }),
+    /** Hypothèses financières du Rapport Direction, saisies par le CSM. */
+    roi: z
+      .object({
+        averageMarginPerSaleEur: z.number().positive(),
+        appointmentToSaleRate: ratio,
+      })
+      .default({ averageMarginPerSaleEur: 1000, appointmentToSaleRate: 0.3 }),
   })
   .superRefine((cfg, ctx) => {
     const concessionIds = new Set(cfg.concessions.map((c) => c.id));
@@ -446,6 +457,7 @@ export const TelemetryEventSchema = z.discriminatedUnion("type", [
     vehicleId: z.string().min(1),
     daysInStock: z.number().int().min(0),
     destockingPriority: z.boolean(),
+    carryingCostSavedEur: z.number().min(0),
   }),
   TelemetryBaseSchema.extend({
     type: z.literal("TEMPTATION_TAKEN"),
