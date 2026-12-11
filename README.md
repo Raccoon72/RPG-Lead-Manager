@@ -1,6 +1,6 @@
 # Upyourleads RPG Training Simulator
 
-Jalon 1 : fondations, contrats de données, presets.
+Jalons 1 et 2 : contrats de données, presets, moteur headless `src/engine/`. Voir `CLAUDE.md`.
 
 ```
 pnpm install
