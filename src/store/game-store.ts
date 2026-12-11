@@ -9,6 +9,7 @@ import {
   type ComposureState,
   type Temptation,
 } from "../engine/showroom-distractions";
+import { generateSyntheticStock, type SyntheticVehicle } from "../engine/synthetic-stock-generator";
 import { PLAQUE_PACA_DETOX, ONBOARDING_JUNIOR } from "../presets";
 
 /* -------------------------------------------------------------------------- */
@@ -35,7 +36,10 @@ export type UYLView =
   | "PLANNING"
   | "OPPORTUNITIES"
   | "EXCHANGES"
-  | "LEAD_DETAIL";
+  | "LEAD_DETAIL"
+  | "REPORTING"
+  | "STOCK"
+  | "ADMIN_CONCESSION";
 
 export interface PlayerSession {
   slug: string;
@@ -48,6 +52,7 @@ export interface GameState {
   timeScale: number;
   paused: boolean;
   leads: LeadState[];
+  vehicles: SyntheticVehicle[];
   composure: ComposureState;
   selectedLeadId: number | null;
   activeView: UYLView;
@@ -58,6 +63,7 @@ export interface GameState {
   commissionEur: number;
   nextPastryAt: number | null;
   showPastryPopup: boolean;
+  managerMode: boolean;
 }
 
 interface GameStore {
@@ -77,6 +83,8 @@ interface GameStore {
   closeCallWidget: () => void;
   dismissPastryPopup: () => void;
   updateLead: (leadId: number, updater: (lead: LeadState) => LeadState) => void;
+  setManagerMode: (mode: boolean) => void;
+  markDestocking: (vehicleId: string) => void;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -85,11 +93,13 @@ interface GameStore {
 
 function buildInitialGameState(preset: ScenarioPreset): GameState {
   const stage = preset.progression[0]!;
+  const startMs = Date.parse(preset.simulationStartAt);
   return {
-    simMs: Date.parse(preset.simulationStartAt),
+    simMs: startMs,
     timeScale: stage.timeScale,
     paused: true,
     leads: preset.initialLeads,
+    vehicles: generateSyntheticStock(preset.config, startMs),
     composure: createComposure(70),
     selectedLeadId: null,
     activeView: "DASHBOARD",
@@ -100,6 +110,7 @@ function buildInitialGameState(preset: ScenarioPreset): GameState {
     commissionEur: 0,
     nextPastryAt: null,
     showPastryPopup: false,
+    managerMode: false,
   };
 }
 
@@ -268,6 +279,27 @@ export const useGameStore = create<GameStore>()(
             ? {
                 ...s.gameState,
                 leads: s.gameState.leads.map((l) => (l.id === leadId ? updater(l) : l)),
+              }
+            : null,
+        }));
+      },
+
+      setManagerMode(mode) {
+        set((s) => ({
+          gameState: s.gameState
+            ? { ...s.gameState, managerMode: mode, activeView: mode ? "REPORTING" : "DASHBOARD" }
+            : null,
+        }));
+      },
+
+      markDestocking(vehicleId) {
+        set((s) => ({
+          gameState: s.gameState
+            ? {
+                ...s.gameState,
+                vehicles: s.gameState.vehicles.map((v) =>
+                  v.id === vehicleId ? { ...v, destockingPriority: !v.destockingPriority } : v,
+                ),
               }
             : null,
         }));

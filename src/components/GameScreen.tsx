@@ -10,6 +10,7 @@ import LeadListView from "./upyourleads-ui/LeadListView";
 import LeadDetailView from "./upyourleads-ui/LeadDetailView";
 import DashboardView from "./upyourleads-ui/DashboardView";
 import CallWidget from "./call-widget/CallWidget";
+import ManagerView from "./upyourleads-ui/ManagerView";
 
 function UYLContent() {
   const activeView = useGameStore((s) => s.gameState?.activeView ?? "DASHBOARD");
@@ -19,22 +20,25 @@ function UYLContent() {
     case "MY_TASKS":
     case "LEADS": return <LeadListView />;
     case "LEAD_DETAIL": return <LeadDetailView />;
+    case "REPORTING": return <ReportingView />;
+    case "STOCK": return <StockView />;
+    case "ADMIN_CONCESSION": return <AdminConcessionView />;
     case "PLANNING":
       return (
         <div className="flex items-center justify-center h-full text-sm text-gray-400">
-          Planning — disponible en Jalon 4
+          Planning — disponible en Jalon 5
         </div>
       );
     case "OPPORTUNITIES":
       return (
         <div className="flex items-center justify-center h-full text-sm text-gray-400">
-          Opportunités — disponible en Jalon 4
+          Opportunités — disponible en Jalon 5
         </div>
       );
     case "EXCHANGES":
       return (
         <div className="flex items-center justify-center h-full text-sm text-gray-400">
-          Mes échanges — disponible en Jalon 4
+          Mes échanges — disponible en Jalon 5
         </div>
       );
     default:

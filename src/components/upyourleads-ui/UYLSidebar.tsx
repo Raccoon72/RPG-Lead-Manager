@@ -1,12 +1,15 @@
 "use client";
 
-import { useGameStore, type UYLView } from "@/store/game-store";
+import { useMemo } from "react";
+import { useGameStore, getPreset, type UYLView } from "@/store/game-store";
 import {
   LayoutDashboard, CheckSquare, Calendar, Users, TrendingUp,
-  MessageSquare, PlusCircle,
+  MessageSquare, PlusCircle, BarChart2, Package, Building2,
 } from "lucide-react";
 
-const NAV_ITEMS: { view: UYLView; label: string; icon: React.ComponentType<{ size?: number; className?: string }> }[] = [
+type NavItem = { view: UYLView; label: string; icon: React.ComponentType<{ size?: number }> };
+
+const SELLER_NAV: NavItem[] = [
   { view: "DASHBOARD", label: "Tableau de bord", icon: LayoutDashboard },
   { view: "MY_TASKS", label: "Mes tâches", icon: CheckSquare },
   { view: "PLANNING", label: "Planning", icon: Calendar },
@@ -15,17 +18,32 @@ const NAV_ITEMS: { view: UYLView; label: string; icon: React.ComponentType<{ siz
   { view: "EXCHANGES", label: "Mes échanges", icon: MessageSquare },
 ];
 
-export default function UYLSidebar() {
-  const activeView = useGameStore((s) => s.gameState?.activeView ?? "DASHBOARD");
-  const setView = useGameStore((s) => s.setView);
-  const session = useGameStore((s) => s.session);
-  const leads = useGameStore((s) => s.gameState?.leads ?? []);
+const MANAGER_NAV: NavItem[] = [
+  { view: "REPORTING", label: "Reporting", icon: BarChart2 },
+  { view: "STOCK", label: "Performance stocks", icon: Package },
+  { view: "ADMIN_CONCESSION", label: "Concessions", icon: Building2 },
+];
 
+export default function UYLSidebar() {
+  const session = useGameStore((s) => s.session);
+  const gameState = useGameStore((s) => s.gameState);
+  const setView = useGameStore((s) => s.setView);
+  const preset = useMemo(() => (session ? getPreset(session.slug) : null), [session]);
+
+  const activeView = gameState?.activeView ?? "DASHBOARD";
+  const managerMode = gameState?.managerMode ?? false;
+
+  const leads = gameState?.leads ?? [];
   const myTasksCount = leads.filter(
     (l) => l.assignedMemberId === session?.memberId &&
       l.isAccessibleInLms &&
       l.pedestrian.lane !== "EVAPORATED",
   ).length;
+
+  const member = preset?.config.team.find((m) => m.id === session?.memberId);
+  const isManager = member?.role === "CHEF_DES_VENTES" || member?.role === "DIRECTEUR";
+
+  const navItems = managerMode && isManager ? MANAGER_NAV : SELLER_NAV;
 
   return (
     <div
@@ -35,11 +53,14 @@ export default function UYLSidebar() {
       {/* Logo */}
       <div className="px-4 py-3 border-b border-white/10 flex-shrink-0">
         <span className="text-white font-bold text-base tracking-tight">upyourleads</span>
+        {managerMode && (
+          <div className="text-[9px] mt-0.5 font-semibold" style={{ color: "#1496B7" }}>MODE ENCADRANT</div>
+        )}
       </div>
 
       {/* Navigation */}
       <nav className="flex-1 py-2">
-        {NAV_ITEMS.map(({ view, label, icon: Icon }) => {
+        {navItems.map(({ view, label, icon: Icon }) => {
           const isActive = activeView === view || (view === "LEADS" && activeView === "LEAD_DETAIL");
           return (
             <button
@@ -67,17 +88,19 @@ export default function UYLSidebar() {
         })}
       </nav>
 
-      {/* Saisie Manuelle */}
-      <div className="px-3 pb-3 flex-shrink-0">
-        <button
-          className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-colors"
-          style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)" }}
-          onClick={() => alert("Saisie manuelle : disponible en Jalon 4")}
-        >
-          <PlusCircle size={14} />
-          Saisie Manuelle
-        </button>
-      </div>
+      {/* Saisie Manuelle (mode vendeur uniquement) */}
+      {!managerMode && (
+        <div className="px-3 pb-3 flex-shrink-0">
+          <button
+            className="w-full flex items-center justify-center gap-2 py-2 rounded-lg text-sm font-medium transition-colors"
+            style={{ background: "rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.7)" }}
+            onClick={() => alert("Saisie manuelle — disponible en Jalon 5")}
+          >
+            <PlusCircle size={14} />
+            Saisie Manuelle
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -2,6 +2,7 @@
 
 import { useGameStore, getPreset } from "@/store/game-store";
 import { composureLevel } from "@/engine/showroom-distractions";
+import { useMemo } from "react";
 
 const CLOCK_SPEED_LABELS: Record<number, string> = { 1: "×1", 2: "×2", 3: "×3" };
 
@@ -19,11 +20,16 @@ export default function RpgTopBar() {
   const togglePause = useGameStore((s) => s.togglePause);
   const setTimeScale = useGameStore((s) => s.setTimeScale);
   const emergencyPauseAndSave = useGameStore((s) => s.emergencyPauseAndSave);
+  const setManagerMode = useGameStore((s) => s.setManagerMode);
 
-  if (!session || !gameState) return null;
+  const preset = useMemo(() => (session ? getPreset(session.slug) : null), [session]);
 
-  const preset = getPreset(session.slug);
-  const concession = preset?.config.concessions.find((c) => c.id === session.concessionId);
+  if (!session || !gameState || !preset) return null;
+
+  const concession = preset.config.concessions.find((c) => c.id === session.concessionId);
+  const member = preset.config.team.find((m) => m.id === session.memberId);
+  const isManager = member?.role === "CHEF_DES_VENTES" || member?.role === "DIRECTEUR";
+
   const level = composureLevel(gameState.composure.composure);
   const composureColor = level === "SEREIN" ? "#58C496" : level === "TENDU" ? "#F59E0B" : "#E94E77";
 
@@ -87,8 +93,34 @@ export default function RpgTopBar() {
         </div>
       </div>
 
-      {/* Droite : tâches + urgence */}
+      {/* Droite : switch mode + tâches + urgence */}
       <div className="flex items-center gap-3">
+        {isManager && (
+          <div className="flex rounded-lg overflow-hidden border" style={{ borderColor: "rgba(255,255,255,0.2)" }}>
+            <button
+              onClick={() => setManagerMode(false)}
+              className="text-xs px-2.5 py-1 transition-colors"
+              style={{
+                background: !gameState.managerMode ? "white" : "transparent",
+                color: !gameState.managerMode ? "#132238" : "rgba(255,255,255,0.7)",
+                fontWeight: !gameState.managerMode ? "600" : "400",
+              }}
+            >
+              Vendeur
+            </button>
+            <button
+              onClick={() => setManagerMode(true)}
+              className="text-xs px-2.5 py-1 transition-colors"
+              style={{
+                background: gameState.managerMode ? "#1496B7" : "transparent",
+                color: gameState.managerMode ? "white" : "rgba(255,255,255,0.7)",
+                fontWeight: gameState.managerMode ? "600" : "400",
+              }}
+            >
+              Encadrant
+            </button>
+          </div>
+        )}
         {myTasks > 0 && (
           <div className="flex items-center gap-1">
             <span className="text-white/60 text-xs">Tâches</span>
