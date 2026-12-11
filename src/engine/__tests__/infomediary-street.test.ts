@@ -252,6 +252,17 @@ describe("SVI & E-MILY", () => {
     expect(degradeReceptivity("NC")).toBe("COLD");
   });
 
+  it("un appel non décroché repris par E-MILY devient un lead de l'infomédiaire E-MILY", () => {
+    const l = call("1", 1);
+    expect(l.campaign.infomediaryId).toBe("e-mily");
+    expect(l.pedestrian.portalInfomediaryId).toBe("e-mily");
+    expect(infomediaryTypeOf(cfg, l.pedestrian.portalInfomediaryId)).toBe("CALLBOT_DEBORDEMENT");
+    expect(l.campaign.label).toBe("APPELS E-MILY (APPELS NON DÉCROCHÉS)");
+    expect(l.journal.at(-1)!.title).toBe("LEAD E-MILY : APPEL NON DÉCROCHÉ (SVI touche 1)");
+    expect(l.svi).toMatchObject({ infomediaryId: "standard-carpentras-svi", emily: { intercepted: true } });
+    expect(l.assignedMemberId).toBeNull();
+  });
+
   it("refuse un infomédiaire sans SVI et ne pré-qualifie pas hors interception", () => {
     expect(() => createSviLead(cfg, { id: 1, sviInfomediaryId: "leboncoin", key: "1", nowMs: 0, callerPhone: "x", campaignNumber: 1 })).toThrow();
     const off = structuredClone(cfg);
@@ -259,5 +270,7 @@ describe("SVI & E-MILY", () => {
     const l = createSviLead(off, { id: 1, sviInfomediaryId: "standard-carpentras-svi", key: "2", nowMs: 0, callerPhone: "x", campaignNumber: 1 });
     expect(l.journal).toHaveLength(1);
     expect(l.svi!.emily.summary).toBe("");
+    expect(l.pedestrian.portalInfomediaryId).toBe("standard-carpentras-svi");
+    expect(l.journal[0]!.title).toBe("APPEL MANQUÉ (SVI touche 2)");
   });
 });

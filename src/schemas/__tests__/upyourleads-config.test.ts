@@ -34,6 +34,19 @@ describe("UpyourleadsTenantConfigSchema", () => {
     expect(messages(cfg).join()).toMatch(/TELEPHONE_SVI/);
   });
 
+  it("exige un infomédiaire CALLBOT_DEBORDEMENT pour les leads E-MILY", () => {
+    const missing = base();
+    missing.svi[0]!.emilyInfomediaryId = null;
+    expect(messages(missing).join()).toMatch(/CALLBOT_DEBORDEMENT/);
+    const wrong = base();
+    wrong.svi[0]!.emilyInfomediaryId = "leboncoin";
+    expect(messages(wrong).join()).toMatch(/CALLBOT_DEBORDEMENT/);
+    const off = base();
+    off.svi[0]!.emilyInterception = false;
+    off.svi[0]!.emilyInfomediaryId = null;
+    expect(messages(off)).toEqual([]);
+  });
+
   it("refuse l'interception E-MILY sur une concession sans E-MILY", () => {
     const cfg = base();
     cfg.concessions[1]!.emily.enabled = false;

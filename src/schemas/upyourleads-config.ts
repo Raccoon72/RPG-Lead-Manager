@@ -140,6 +140,8 @@ export const SviConfigSchema = z
     sufferingMinutes: z.number().int().positive(),
     /** E-MILY décroche les appels manqués avant qu'ils ne tombent en souffrance. */
     emilyInterception: z.boolean(),
+    /** Infomédiaire (type CALLBOT_DEBORDEMENT) auquel sont attribués les leads créés par E-MILY. */
+    emilyInfomediaryId: IdSchema.nullable().default(null),
   })
   .superRefine((svi, ctx) => {
     for (const key of findDuplicates(svi.routes.map((r) => r.key))) {
@@ -363,6 +365,9 @@ export const UpyourleadsTenantConfigSchema = z
       } else {
         if (svi.emilyInterception && !concession.emily.enabled) {
           ctx.addIssue({ code: "custom", message: `Interception E-MILY demandée mais E-MILY inactif sur ${concession.id}`, path: ["svi", i, "emilyInterception"] });
+        }
+        if (svi.emilyInterception && infomediaries.get(svi.emilyInfomediaryId ?? "")?.type !== "CALLBOT_DEBORDEMENT") {
+          ctx.addIssue({ code: "custom", message: `Interception E-MILY : emilyInfomediaryId doit référencer un infomédiaire CALLBOT_DEBORDEMENT`, path: ["svi", i, "emilyInfomediaryId"] });
         }
         for (const r of svi.routes) {
           if (!concession.openUnivers.includes(r.univers)) {

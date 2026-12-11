@@ -50,6 +50,8 @@ export const InfomediaryTypeSchema = z.enum([
   "PORTAIL_ANNONCEUR",
   "DIGITAL_GROUPE",
   "TELEPHONE_SVI",
+  /** Callbot de débordement (E-MILY) : leads créés par les appels non décrochés en concession. */
+  "CALLBOT_DEBORDEMENT",
 ]);
 export type InfomediaryType = z.infer<typeof InfomediaryTypeSchema>;
 

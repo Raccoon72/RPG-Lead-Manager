@@ -324,7 +324,11 @@ export function createSviLead(config: UpyourleadsTenantConfig, call: IncomingCal
   let receptivity: Receptivity = emily.qualified ? "WARM" : "NC";
   if (emily.receptivityPenalty) receptivity = degradeReceptivity(receptivity);
   const at = iso(call.nowMs);
-  const label = config.infomediaries.find((i) => i.id === svi.infomediaryId)!.label;
+  // Un appel repris par E-MILY devient un lead de l'infomédiaire E-MILY (portail et campagne propres).
+  // emilyInfomediaryId est garanti par le schéma dès que l'interception est active.
+  const sourceId = emily.intercepted ? svi.emilyInfomediaryId! : svi.infomediaryId;
+  const label = config.infomediaries.find((i) => i.id === sourceId)!.label;
+  const title = emily.intercepted ? `LEAD E-MILY : APPEL NON DÉCROCHÉ (SVI touche ${route.key})` : `APPEL MANQUÉ (SVI touche ${route.key})`;
   return {
     id: call.id,
     status: "A_TRAITER_EN_CONCESSION",
@@ -357,12 +361,12 @@ export function createSviLead(config: UpyourleadsTenantConfig, call: IncomingCal
       consents: { telephone: "NON_RENSEIGNE", email: "NON_RENSEIGNE", sms: "NON_RENSEIGNE", courrier: "NON_RENSEIGNE" },
       dataRetentionOptOut: false,
     },
-    campaign: { label: `APPELS ${label}`.toUpperCase(), campaignNumber: call.campaignNumber, infomediaryId: svi.infomediaryId },
+    campaign: { label: `APPELS ${label}`.toUpperCase(), campaignNumber: call.campaignNumber, infomediaryId: sourceId },
     journal: [
       ...(emily.intercepted
         ? [{ id: `${call.id}-2`, at, statusAtTime: "A_TRAITER_EN_CONCESSION" as const, actor: { kind: "EMILY" as const }, kind: "EMILY_INTERCEPTION" as const, title: "APPEL PRIS EN CHARGE PAR E-MILY", comment: emily.qualified ? "Pré-qualification réalisée" : "Message pris", suffering: false }]
         : []),
-      { id: `${call.id}-1`, at, statusAtTime: "A_TRAITER_EN_CONCESSION", actor: { kind: "SYSTEM" }, kind: "LEAD_CREATED", title: `APPEL MANQUÉ (SVI touche ${route.key})`, comment: null, suffering: false },
+      { id: `${call.id}-1`, at, statusAtTime: "A_TRAITER_EN_CONCESSION", actor: { kind: "SYSTEM" }, kind: "LEAD_CREATED", title, comment: null, suffering: false },
     ],
     demand: { requestType: null, tradeIn: false, financing: false, saleToDealer: false, testDriveRequest: false, urgent: false, details: "" },
     wantedVehicle: {
@@ -382,7 +386,7 @@ export function createSviLead(config: UpyourleadsTenantConfig, call: IncomingCal
       emily: { intercepted: emily.intercepted, qualified: emily.qualified, summary: emily.qualified ? `Projet ${route.label}, rappel souhaité` : "" },
     },
     suffering: { active: false, currentType: null, since: null, history: [] },
-    pedestrian: { portalInfomediaryId: svi.infomediaryId, lane: "GREEN", progress: 0, sufferingBadge: false, enteredStreetAt: at, waitingRoomUntil: null, evaporatedAt: null },
+    pedestrian: { portalInfomediaryId: sourceId, lane: "GREEN", progress: 0, sufferingBadge: false, enteredStreetAt: at, waitingRoomUntil: null, evaporatedAt: null },
     isAccessibleInLms: true,
   };
 }

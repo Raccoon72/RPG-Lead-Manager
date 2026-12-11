@@ -130,6 +130,15 @@ const raw: ScenarioPresetInput = {
         trafficWeight: 2,
         portalColor: "#58C496",
       },
+      {
+        id: "e-mily",
+        label: "E-MILY (appels non décrochés)",
+        type: "CALLBOT_DEBORDEMENT",
+        defaultChannel: "TELEPHONE",
+        concessionIds: ["peugeot-carpentras"],
+        trafficWeight: 1,
+        portalColor: "#F5A623",
+      },
     ],
     svi: [
       {
@@ -145,6 +154,7 @@ const raw: ScenarioPresetInput = {
         ],
         sufferingMinutes: 30,
         emilyInterception: true,
+        emilyInfomediaryId: "e-mily",
       },
     ],
     sufferingMatrix: {
@@ -156,6 +166,7 @@ const raw: ScenarioPresetInput = {
           PORTAIL_ANNONCEUR: 120,
           DIGITAL_GROUPE: 60,
           TELEPHONE_SVI: 30,
+          CALLBOT_DEBORDEMENT: 60,
         },
         universMultiplier: { ATELIER: 2, AUTRE: 2, PRO: 1.5 },
         evaporationRatio: 4,
