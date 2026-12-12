@@ -81,7 +81,7 @@ Réponses directes en français, sans remplissage. Ne rien inventer ; dire « je
 
 ### Réalité technique actuelle
 - TypeScript épinglé `~5.9` (pnpm installe TS 7 par défaut). zod 4 (`z.iso.datetime`, `z.partialRecord`). drizzle-orm 0.45, vitest 5 + `@vitest/coverage-v8` (`pnpm test:coverage`), PGlite pour tester l'adaptateur Postgres, zustand 5.
-- **Pas encore installés** : Tailwind, shadcn/ui, lucide-react, framer-motion, @playwright/test.
+- **Installés** : Tailwind CSS v4, lucide-react, framer-motion, @playwright/test (config + e2e/smoke.spec.ts). shadcn/ui via components.json.
 - Tests de garde : `src/__tests__/no-easycall.test.ts` et `src/engine/__tests__/purity.test.ts`.
 - `.claude/skills/` : `game-ui-ux`, `game-feel`, `dialogue-systems` (Apache-2.0).
 
@@ -91,6 +91,10 @@ Réponses directes en français, sans remplissage. Ne rien inventer ; dire « je
 Incertitudes : menu « Action sur le lead » = 9 actions sur la capture `(6)` contre 10 dans la spec ; badges univers VA/CUSTOM non légendés ; matrice de souffrance, parcours donneurs d'ordres et options E-MILY autres que « Pas de prise en charge » non visibles sur les captures, donc inventés. Couleurs mesurées sur les captures légèrement différentes des tokens de la section 3 (ex. sidebar `#162C47`, rose `#E8567A`, violet `#9F88BD`, turquoise `#21ABCC`, fond `#F2F2F2`) : la section 3 fait foi sauf décision contraire de Flo.
 
 ### État des jalons
-- Jalon 1 (validé) : schémas Zod, Drizzle, storage adapter, presets.
-- Jalon 2 (validé) : moteur headless `src/engine/`, couverture 100 %.
-- Jalon 3 (spec reçue le 11/12, **en attente du feu vert de Flo**) : écran split-screen joueur (store Zustand + `emergencyPauseAndSave`, `/play/[slug]`, rue des infomédiaires, dock des tentations, clone Upyourleads, widget d'appel).
+- Jalon 1 ✅ : schémas Zod, Drizzle, storage adapter, presets.
+- Jalon 2 ✅ : moteur headless `src/engine/`, couverture 100 %. (227 tests en tout)
+- Jalon 3 ✅ : split-screen joueur (store Zustand, `/play/[slug]`, rue des infomédiaires, dock tentations, clone Upyourleads, widget d'appel).
+- Jalon 4 ✅ : interface Encadrant (ReportingView 5 onglets, StockView, AdminConcessionView, ManagerView, switch Vendeur/Encadrant). Toasts feedback, Rappel/RDV fonctionnels, détection évaporation.
+- Jalon 5 ✅ : `/studio/[slug]` 5 onglets (Concessions, Infomédiaires, Matrice, Parcours DO, Équipe). `/play/[slug]/hub` Hub Joueur. MissionBriefingOverlay.
+- Jalon 6 ✅ : `src/lib/telemetry-client.ts` offline-first. `POST /api/telemetry/batch`. `/report/[slug]` Rapport Direction (PDF). `/admin/insights` Méta-Dashboard CSM. 10 tests télémétrie.
+- **Déploiement** (en attente action Flo) : créer projet Supabase région Paris → `DATABASE_URL` Transaction Pooler port 6543 → `pnpm drizzle-kit push` → push GitHub → Vercel (env vars : `DATABASE_URL`, `NEXT_PUBLIC_APP_URL`, `NEXT_PUBLIC_CSM_DEV_PASSCODE`).
