@@ -74,6 +74,7 @@ export interface GameState {
   managerMode: boolean;
   toasts: FeedbackToast[];
   notifiedEvaporations: number[];
+  missionBriefingDismissed: boolean;
 }
 
 interface GameStore {
@@ -99,6 +100,7 @@ interface GameStore {
   dismissToast: (id: string) => void;
   scheduleCallback: (leadId: number, simMs: number) => void;
   scheduleAppointment: (leadId: number, simMs: number) => void;
+  dismissMissionBriefing: () => void;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -127,6 +129,7 @@ function buildInitialGameState(preset: ScenarioPreset): GameState {
     managerMode: false,
     toasts: [],
     notifiedEvaporations: [],
+    missionBriefingDismissed: false,
   };
 }
 
@@ -373,6 +376,14 @@ export const useGameStore = create<GameStore>()(
           const toast: FeedbackToast = { id: makeToastId(), type: "COMMISSION", label: "Rappel planifié ✓", scorePoints: 20 };
           return { gameState: { ...s.gameState, leads, score: s.gameState.score + 20, toasts: [...s.gameState.toasts.slice(-4), toast] } };
         });
+      },
+
+      dismissMissionBriefing() {
+        set((s) => ({
+          gameState: s.gameState
+            ? { ...s.gameState, missionBriefingDismissed: true }
+            : null,
+        }));
       },
 
       scheduleAppointment(leadId, simMs) {

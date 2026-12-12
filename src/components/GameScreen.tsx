@@ -12,6 +12,7 @@ import DashboardView from "./upyourleads-ui/DashboardView";
 import CallWidget from "./call-widget/CallWidget";
 import ManagerView from "./upyourleads-ui/ManagerView";
 import FeedbackToastLayer from "./FeedbackToastLayer";
+import MissionBriefingOverlay from "./MissionBriefingOverlay";
 
 function UYLContent() {
   const activeView = useGameStore((s) => s.gameState?.activeView ?? "DASHBOARD");
@@ -71,6 +72,7 @@ export default function GameScreen() {
             <div className="flex-1 overflow-hidden relative bg-white">
               <UYLContent />
               {callWidgetLeadId !== null && <CallWidget />}
+              <MissionBriefingOverlay />
             </div>
           </div>
         </div>
