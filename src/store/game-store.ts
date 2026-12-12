@@ -47,6 +47,14 @@ export interface PlayerSession {
   memberId: string;
 }
 
+export interface FeedbackToast {
+  id: string;
+  type: "COMMISSION" | "EVAPORATION" | "INFO";
+  label: string;
+  amountEur?: number;
+  scorePoints?: number;
+}
+
 export interface GameState {
   simMs: number;
   timeScale: number;
@@ -64,6 +72,8 @@ export interface GameState {
   nextPastryAt: number | null;
   showPastryPopup: boolean;
   managerMode: boolean;
+  toasts: FeedbackToast[];
+  notifiedEvaporations: number[];
 }
 
 interface GameStore {
@@ -85,6 +95,10 @@ interface GameStore {
   updateLead: (leadId: number, updater: (lead: LeadState) => LeadState) => void;
   setManagerMode: (mode: boolean) => void;
   markDestocking: (vehicleId: string) => void;
+  addToast: (toast: Omit<FeedbackToast, "id">) => void;
+  dismissToast: (id: string) => void;
+  scheduleCallback: (leadId: number, simMs: number) => void;
+  scheduleAppointment: (leadId: number, simMs: number) => void;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -111,8 +125,13 @@ function buildInitialGameState(preset: ScenarioPreset): GameState {
     nextPastryAt: null,
     showPastryPopup: false,
     managerMode: false,
+    toasts: [],
+    notifiedEvaporations: [],
   };
 }
+
+let toastSeq = 0;
+function makeToastId(): string { return `t${++toastSeq}`; }
 
 function leadsAtRisk(leads: LeadState[]): number {
   return leads.filter(
@@ -211,6 +230,20 @@ export const useGameStore = create<GameStore>()(
           showPastryPopup = true;
         }
 
+        // Détection des nouvelles évaporations (leads qui passent le deadline ce tick)
+        const newlyEvaporated = gameState.leads.filter((l) => {
+          if (!l.evaporationDeadlineAt) return false;
+          if (gameState.notifiedEvaporations.includes(l.id)) return false;
+          const dl = Date.parse(l.evaporationDeadlineAt);
+          return gameState.simMs < dl && newSimMs >= dl;
+        });
+        const newNotified = [...gameState.notifiedEvaporations, ...newlyEvaporated.map((l) => l.id)];
+        const evapToasts: FeedbackToast[] = newlyEvaporated.map((l) => ({
+          id: makeToastId(),
+          type: "EVAPORATION" as const,
+          label: `${l.client.firstName || `#${l.id}`} est parti chez la concurrence`,
+        }));
+
         set((s) => ({
           gameState: s.gameState
             ? {
@@ -220,6 +253,10 @@ export const useGameStore = create<GameStore>()(
                 lockedUntilRealMs: isLocked ? s.gameState.lockedUntilRealMs : null,
                 nextPastryAt,
                 showPastryPopup,
+                notifiedEvaporations: newNotified,
+                toasts: evapToasts.length > 0
+                  ? [...s.gameState.toasts.slice(-3), ...evapToasts]
+                  : s.gameState.toasts,
               }
             : null,
         }));
@@ -303,6 +340,56 @@ export const useGameStore = create<GameStore>()(
               }
             : null,
         }));
+      },
+
+      addToast(toast) {
+        const id = makeToastId();
+        set((s) => ({
+          gameState: s.gameState
+            ? { ...s.gameState, toasts: [...s.gameState.toasts.slice(-4), { ...toast, id }] }
+            : null,
+        }));
+      },
+
+      dismissToast(id) {
+        set((s) => ({
+          gameState: s.gameState
+            ? { ...s.gameState, toasts: s.gameState.toasts.filter((t) => t.id !== id) }
+            : null,
+        }));
+      },
+
+      scheduleCallback(leadId, simMs) {
+        const dueAt = new Date(simMs + 30 * 60 * 1000).toISOString();
+        set((s) => {
+          if (!s.gameState) return {};
+          const memberId = s.session?.memberId ?? "player";
+          const leads: LeadState[] = s.gameState.leads.map((l) => {
+            if (l.id !== leadId) return l;
+            const cb = { id: `cb-${leadId}-${Date.now()}`, dueAt, comment: "Rappel planifié", createdBy: memberId, status: "PLANIFIE" as const };
+            const entry = { id: `je-cb-${Date.now()}`, at: new Date(simMs).toISOString(), statusAtTime: l.status, actor: { kind: "USER" as const, memberId }, kind: "CALLBACK_SCHEDULED" as const, title: "RAPPEL PLANIFIÉ", comment: null, suffering: l.suffering.active };
+            return { ...l, status: "A_RAPPELER_PAR_LE_VENDEUR" as const, callbacks: [...l.callbacks, cb], journal: [...l.journal, entry], firstHandledAt: l.firstHandledAt ?? new Date(simMs).toISOString() } as LeadState;
+          });
+          const toast: FeedbackToast = { id: makeToastId(), type: "COMMISSION", label: "Rappel planifié ✓", scorePoints: 20 };
+          return { gameState: { ...s.gameState, leads, score: s.gameState.score + 20, toasts: [...s.gameState.toasts.slice(-4), toast] } };
+        });
+      },
+
+      scheduleAppointment(leadId, simMs) {
+        const at = new Date(simMs + 2 * 60 * 60 * 1000).toISOString();
+        set((s) => {
+          if (!s.gameState) return {};
+          const memberId = s.session?.memberId ?? "player";
+          const leads: LeadState[] = s.gameState.leads.map((l) => {
+            if (l.id !== leadId) return l;
+            const apt = { id: `apt-${leadId}-${Date.now()}`, at, type: "SUR_PLACE" as const, durationMinutes: 60, comment: "RDV planifié", createdBy: memberId, confirmed: false, status: "PLANIFIE" as const };
+            const entry = { id: `je-apt-${Date.now()}`, at: new Date(simMs).toISOString(), statusAtTime: l.status, actor: { kind: "USER" as const, memberId }, kind: "APPOINTMENT_SCHEDULED" as const, title: "RENDEZ-VOUS PLANIFIÉ", comment: null, suffering: l.suffering.active };
+            return { ...l, status: "EN_ATTENTE_DE_RENDEZ_VOUS" as const, appointments: [...l.appointments, apt], journal: [...l.journal, entry], firstHandledAt: l.firstHandledAt ?? new Date(simMs).toISOString() } as LeadState;
+          });
+          const commissionEur = s.gameState.commissionEur + 50;
+          const toast: FeedbackToast = { id: makeToastId(), type: "COMMISSION", label: "RDV planifié ✓", amountEur: 50, scorePoints: 100 };
+          return { gameState: { ...s.gameState, leads, score: s.gameState.score + 100, commissionEur, toasts: [...s.gameState.toasts.slice(-4), toast] } };
+        });
       },
     }),
     {

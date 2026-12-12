@@ -62,6 +62,9 @@ export default function LeadDetailView() {
   const setView = useGameStore((s) => s.setView);
   const openCallWidget = useGameStore((s) => s.openCallWidget);
   const selectLead = useGameStore((s) => s.selectLead);
+  const scheduleCallback = useGameStore((s) => s.scheduleCallback);
+  const scheduleAppointment = useGameStore((s) => s.scheduleAppointment);
+  const addToast = useGameStore((s) => s.addToast);
 
   const preset = session ? getPreset(session.slug) : null;
 
@@ -75,10 +78,25 @@ export default function LeadDetailView() {
   const concession = preset.config.concessions.find((c) => c.id === lead.concessionId);
   const assignedMember = preset.config.team.find((m) => m.id === lead.assignedMemberId);
   const infomediary = preset.config.infomediaries.find((i) => i.id === lead.campaign.infomediaryId);
+  const isEvaporated = lead.pedestrian.lane === "EVAPORATED";
 
   function handleBack() {
     selectLead(null);
     setView("LEADS");
+  }
+
+  function handleCallback() {
+    if (!lead || isEvaporated) return;
+    scheduleCallback(lead.id, gameState!.simMs);
+  }
+
+  function handleAppointment() {
+    if (!lead || isEvaporated) return;
+    scheduleAppointment(lead.id, gameState!.simMs);
+  }
+
+  function handleCommentaire() {
+    addToast({ type: "INFO", label: "Commentaire — disponible en Jalon 5" });
   }
 
   return (
@@ -118,23 +136,25 @@ export default function LeadDetailView() {
           <button
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold transition-opacity hover:opacity-90"
             style={{ background: "#E94E77" }}
-            onClick={() => alert("+ Commentaire : disponible en Jalon 4")}
+            onClick={handleCommentaire}
           >
             <MessageSquare size={12} />
             + Commentaire
           </button>
           <button
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold transition-opacity hover:opacity-90"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-40"
             style={{ background: "#9B7EDE" }}
-            onClick={() => alert("Rappel : disponible en Jalon 4")}
+            onClick={handleCallback}
+            disabled={isEvaporated}
           >
             <Phone size={12} />
             Rappel
           </button>
           <button
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold transition-opacity hover:opacity-90"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-white text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-40"
             style={{ background: "#5D9CEC" }}
-            onClick={() => alert("Rendez-vous : disponible en Jalon 4")}
+            onClick={handleAppointment}
+            disabled={isEvaporated}
           >
             <Calendar size={12} />
             Rendez-vous

@@ -11,6 +11,7 @@ import LeadDetailView from "./upyourleads-ui/LeadDetailView";
 import DashboardView from "./upyourleads-ui/DashboardView";
 import CallWidget from "./call-widget/CallWidget";
 import ManagerView from "./upyourleads-ui/ManagerView";
+import FeedbackToastLayer from "./FeedbackToastLayer";
 
 function UYLContent() {
   const activeView = useGameStore((s) => s.gameState?.activeView ?? "DASHBOARD");
@@ -49,6 +50,7 @@ export default function GameScreen() {
 
   return (
     <div className="flex flex-col overflow-hidden" style={{ height: "100dvh" }}>
+      <FeedbackToastLayer />
       {/* Barre RPG globale */}
       <RpgTopBar />
 
