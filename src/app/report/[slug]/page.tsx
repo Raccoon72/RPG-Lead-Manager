@@ -179,7 +179,7 @@ export default function ReportPage({ params }: { params: Promise<{ slug: string 
         <div className="bg-white rounded-xl border p-6 mb-4 print:rounded-none print:border-0" style={{ borderColor: "#E5E7EB" }}>
           <div className="flex items-start justify-between">
             <div>
-              <div className="text-xs text-gray-400 mb-1">upyourleads · Rapport Direction</div>
+              <div className="text-xs text-gray-400 mb-1">Formation · Rapport Direction</div>
               <div className="text-xl font-bold mb-0.5" style={{ color: "#132238" }}>{preset.label}</div>
               <div className="text-sm text-gray-500">{preset.description}</div>
             </div>
@@ -240,7 +240,7 @@ export default function ReportPage({ params }: { params: Promise<{ slug: string 
               <ScoreBar value={sales} color="#E94E77" />
             </div>
             <div>
-              <div className="text-xs text-gray-500 mb-1.5">Maîtrise Upyourleads (outil)</div>
+              <div className="text-xs text-gray-500 mb-1.5">Maîtrise de l&apos;outil</div>
               <ScoreBar value={tool} color="#1496B7" />
             </div>
           </div>
@@ -302,7 +302,7 @@ export default function ReportPage({ params }: { params: Promise<{ slug: string 
 
         {/* Pied de page */}
         <div className="text-center text-[10px] text-gray-300 py-4">
-          upyourleads RPG · Rapport généré le {new Date().toLocaleDateString("fr-FR")} · {preset.config.report.anonymizeExecutiveReport ? "Données anonymisées" : "Données nominatives"}
+          Formation RPG · Rapport généré le {new Date().toLocaleDateString("fr-FR")} · {preset.config.report.anonymizeExecutiveReport ? "Données anonymisées" : "Données nominatives"}
         </div>
       </div>
     </main>

@@ -39,7 +39,7 @@ export default function AdminInsightsPage() {
           style={{ background: "rgba(255,255,255,0.05)", border: "1px solid rgba(255,255,255,0.1)" }}
         >
           <div className="text-center mb-6">
-            <div className="text-xl font-bold text-white mb-1">upyourleads Admin</div>
+            <div className="text-xl font-bold text-white mb-1">Admin Formation</div>
             <div className="text-xs text-white/50">Méta-Dashboard CSM</div>
           </div>
           <div className="flex flex-col gap-3">
@@ -89,7 +89,7 @@ export default function AdminInsightsPage() {
         style={{ background: "#132238", borderColor: "#1e3a5f" }}
       >
         <div className="flex items-center gap-3">
-          <span className="text-white font-bold text-sm">upyourleads Admin</span>
+          <span className="text-white font-bold text-sm">Admin Formation</span>
           <span
             className="text-[10px] font-semibold px-2 py-0.5 rounded-full text-white"
             style={{ background: "#1496B7" }}

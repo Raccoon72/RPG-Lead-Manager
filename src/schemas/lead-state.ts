@@ -13,7 +13,7 @@ import {
 } from "./common";
 
 /**
- * Fiche lead Upyourleads (captures « Gilles Gros #3918279 »), enrichie de l'état
+ * Fiche lead (enrichie de l'état
  * du piéton dans la Rue des Infomédiaires.
  */
 
@@ -115,7 +115,7 @@ export type JournalEventKind = z.infer<typeof JournalEventKindSchema>;
 export const JournalActorSchema = z.discriminatedUnion("kind", [
   /** Utilisateur nommé (vendeur, encadrant). */
   z.object({ kind: z.literal("USER"), memberId: IdSchema }),
-  /** Événement automatique, affiché « Upyourleads ». */
+  /** Événement automatique système. */
   z.object({ kind: z.literal("SYSTEM") }),
   z.object({ kind: z.literal("EMILY") }),
 ]);
@@ -299,7 +299,7 @@ export const LeadStateSchema = z
     emily: EmilyLeadSchema.nullable().default(null),
     suffering: SufferingStateSchema,
     pedestrian: PedestrianStateSchema,
-    /** `false` = lead verrouillé/grisé dans Upyourleads (après évaporation). */
+    /** `false` = lead verrouillé/grisé dans le CRM (après évaporation). */
     isAccessibleInLms: z.boolean(),
   })
   .superRefine((lead, ctx) => {

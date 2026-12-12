@@ -24,9 +24,9 @@ export default function StudioPage() {
         >
           <div className="text-center mb-6">
             <div className="text-2xl font-bold mb-1" style={{ color: "#132238" }}>
-              upyourleads <span className="text-sm font-semibold px-2 py-0.5 rounded-full text-white" style={{ background: "#1496B7" }}>Studio</span>
+              Studio <span className="text-sm font-semibold px-2 py-0.5 rounded-full text-white" style={{ background: "#1496B7" }}>Formation</span>
             </div>
-            <div className="text-xs text-gray-500">Accès réservé aux Customer Success Managers</div>
+            <div className="text-xs text-gray-500">Accès réservé aux formateurs</div>
           </div>
           <div className="flex flex-col gap-3">
             <input
@@ -70,8 +70,8 @@ export default function StudioPage() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <div className="flex items-center gap-2 mb-1">
-              <span className="text-2xl font-bold" style={{ color: "#132238" }}>upyourleads</span>
-              <span className="text-sm font-semibold px-2 py-0.5 rounded-full text-white" style={{ background: "#1496B7" }}>Studio CSM</span>
+              <span className="text-2xl font-bold" style={{ color: "#132238" }}>Studio</span>
+              <span className="text-sm font-semibold px-2 py-0.5 rounded-full text-white" style={{ background: "#1496B7" }}>Formateur</span>
             </div>
             <p className="text-xs text-gray-500">Paramétrage des cohortes de formation</p>
           </div>

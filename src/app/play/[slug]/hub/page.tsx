@@ -15,7 +15,7 @@ function badgesForScore(score: number): { label: string; color: string; earned: 
     { label: "RDV planifié", color: "#5D9CEC", earned: score >= 100 },
     { label: "Chasseur de leads", color: "#1496B7", earned: score >= 300 },
     { label: "Zéro évaporation", color: "#58C496", earned: score >= 500 },
-    { label: "Expert Upyourleads", color: "#E94E77", earned: score >= 1000 },
+    { label: "Expert Leads", color: "#E94E77", earned: score >= 1000 },
     { label: "Champion Plaque", color: "#132238", earned: score >= 2000 },
   ];
 }

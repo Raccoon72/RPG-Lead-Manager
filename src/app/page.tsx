@@ -8,7 +8,7 @@ export default function Home() {
     <main className="min-h-screen flex flex-col items-center justify-center p-8" style={{ background: "#F4F5F7" }}>
       <div className="mb-8 text-center">
         <div className="flex items-center justify-center gap-2 mb-2">
-          <span className="text-3xl font-bold" style={{ color: "#132238" }}>upyourleads</span>
+          <span className="text-3xl font-bold" style={{ color: "#132238" }}>Lead Manager</span>
           <span className="text-sm px-2 py-0.5 rounded-full text-white font-semibold" style={{ background: "#E94E77" }}>RPG</span>
         </div>
         <p className="text-gray-500 text-sm">Simulateur de formation</p>

@@ -101,7 +101,7 @@ export default function PlayAuthPage() {
     <div className="min-h-screen flex flex-col items-center justify-center" style={{ background: "#F4F5F7" }}>
       {/* Logo */}
       <div className="mb-8 flex items-center gap-2">
-        <span className="text-2xl font-bold" style={{ color: "#132238" }}>upyourleads</span>
+        <span className="text-2xl font-bold" style={{ color: "#132238" }}>Lead Manager</span>
         <span className="text-xs px-2 py-0.5 rounded-full text-white font-semibold" style={{ background: "#E94E77" }}>
           RPG
         </span>

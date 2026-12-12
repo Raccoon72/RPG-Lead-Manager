@@ -52,7 +52,7 @@ export default function UYLSidebar() {
     >
       {/* Logo */}
       <div className="px-4 py-3 border-b border-white/10 flex-shrink-0">
-        <span className="text-white font-bold text-base tracking-tight">upyourleads</span>
+        <span className="text-white font-bold text-base tracking-tight">Lead Manager</span>
         {managerMode && (
           <div className="text-[9px] mt-0.5 font-semibold" style={{ color: "#1496B7" }}>MODE ENCADRANT</div>
         )}

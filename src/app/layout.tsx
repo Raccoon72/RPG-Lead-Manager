@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
 
-export const metadata = { title: "Upyourleads RPG Training Simulator" };
+export const metadata = { title: "Lead Manager RPG — Formation Concession" };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
