@@ -213,8 +213,12 @@ export const useGameStore = create<GameStore>()(
       },
 
       tick(elapsedRealMs, nowRealMs) {
-        const { gameState } = get();
+        const { gameState, session } = get();
         if (!gameState || gameState.paused) return;
+        const preset = session ? getPreset(session.slug) : null;
+        const marginPerEvap = preset
+          ? Math.round(preset.config.roi.appointmentToSaleRate * preset.config.roi.averageMarginPerSaleEur)
+          : 300;
 
         const isLocked = gameState.lockedUntilRealMs !== null && nowRealMs < gameState.lockedUntilRealMs;
 
@@ -245,6 +249,7 @@ export const useGameStore = create<GameStore>()(
           id: makeToastId(),
           type: "EVAPORATION" as const,
           label: `${l.client.firstName || `#${l.id}`} est parti chez la concurrence`,
+          amountEur: marginPerEvap,
         }));
 
         set((s) => ({
